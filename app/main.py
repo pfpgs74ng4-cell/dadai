@@ -1,0 +1,187 @@
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from .config_loader import ROOT_DIR, load_child_config, save_child_config
+from .database import (
+    add_message,
+    add_usage_minutes,
+    create_conversation,
+    get_messages,
+    get_today_usage_minutes,
+    init_db,
+    list_conversations,
+)
+from .model_client import chat
+from .output_guard import check_output
+from .policy_engine import decide_policy
+from .capabilities import list_capabilities
+
+
+app = FastAPI(title="Dadai", version="0.1.0")
+app.mount("/static", StaticFiles(directory=ROOT_DIR / "web"), name="static")
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    mode: str = Field(default="study")
+    conversation_id: str | None = None
+    language: str = Field(default="zh-CN", max_length=32)
+
+
+class ParentConfig(BaseModel):
+    child_name: str
+    age: int = Field(ge=3, le=18)
+    daily_minutes: int = Field(ge=5, le=240)
+    keep_history: bool = True
+    rules: dict[str, Any]
+
+
+class UsageHeartbeat(BaseModel):
+    minutes: int = Field(default=1, ge=1, le=5)
+
+
+@app.on_event("startup")
+def startup() -> None:
+    init_db()
+
+
+@app.get("/", response_class=HTMLResponse)
+def index() -> FileResponse:
+    return FileResponse(ROOT_DIR / "web" / "index.html")
+
+
+@app.get("/parent", response_class=HTMLResponse)
+def parent() -> FileResponse:
+    return FileResponse(ROOT_DIR / "web" / "parent.html")
+
+
+@app.get("/api/config")
+def get_config() -> dict[str, Any]:
+    return load_child_config()
+
+
+@app.put("/api/config")
+def update_config(config: ParentConfig) -> dict[str, Any]:
+    data = config.model_dump()
+    save_child_config(data)
+    return data
+
+
+@app.get("/api/conversations")
+def conversations() -> list[dict[str, Any]]:
+    return list_conversations()
+
+
+@app.get("/api/usage")
+def usage() -> dict[str, int]:
+    config = load_child_config()
+    return {
+        "used_minutes": get_today_usage_minutes(),
+        "daily_minutes": int(config.get("daily_minutes", 45)),
+    }
+
+
+@app.post("/api/usage/heartbeat")
+def usage_heartbeat(payload: UsageHeartbeat) -> dict[str, int]:
+    config = load_child_config()
+    used = add_usage_minutes(payload.minutes)
+    return {"used_minutes": used, "daily_minutes": int(config.get("daily_minutes", 45))}
+
+
+@app.get("/api/conversations/{conversation_id}")
+def conversation_messages(conversation_id: str) -> list[dict[str, str]]:
+    return get_messages(conversation_id)
+
+
+@app.post("/api/chat")
+async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
+    child_config = load_child_config()
+    daily_minutes = int(child_config.get("daily_minutes", 45))
+    if get_today_usage_minutes() >= daily_minutes:
+        return {
+            "conversation_id": payload.conversation_id,
+            "mode": payload.mode,
+            "intent": "time_limit",
+            "policy": localize("每日使用时长已达到上限。", "Daily time limit reached.", payload.language),
+            "message": localize(
+                "今天的 Dadai 时间已经用完了。可以休息一下，明天再继续。",
+                "Dadai time is done for today. Take a break and come back tomorrow.",
+                payload.language,
+            ),
+            "limited": True,
+        }
+
+    mode = payload.mode if payload.mode in {"study", "writing", "math", "coding"} else "study"
+    conversation_id = payload.conversation_id or str(uuid.uuid4())
+    title = payload.message[:24] or "新对话"
+    keep_history = bool(child_config.get("keep_history", True))
+    if keep_history:
+        create_conversation(conversation_id, mode, title)
+
+    decision = decide_policy(payload.message, mode, payload.language)
+    if not decision.allowed:
+        assistant_text = localize(
+            "这个话题我不能继续聊。我们可以换一个安全的问题，比如学习、故事创意或者编程小实验。",
+            "I cannot continue with that topic. We can switch to something safe, like learning, story ideas, or a coding experiment.",
+            payload.language,
+        )
+        if keep_history:
+            add_message(conversation_id, "user", payload.message)
+            add_message(conversation_id, "assistant", assistant_text)
+        return {
+            "conversation_id": conversation_id,
+            "mode": mode,
+            "intent": decision.intent.name,
+            "policy": decision.guidance,
+            "message": assistant_text,
+        }
+
+    history = get_messages(conversation_id, limit=16) if keep_history else []
+    messages = [{"role": "system", "content": decision.system_prompt}, *history, {"role": "user", "content": payload.message}]
+    if keep_history:
+        add_message(conversation_id, "user", payload.message)
+
+    try:
+        assistant_text = await chat(messages)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Model backend unavailable: {exc}") from exc
+
+    guard = check_output(mode, decision.intent.name, assistant_text, payload.language)
+    if not guard.allowed:
+        assistant_text = guard.replacement or localize(
+            "我需要换一种方式帮助你。你先告诉我你已经想到哪一步了？",
+            "I should help in a different way. Tell me what step you have reached so far.",
+            payload.language,
+        )
+
+    if keep_history:
+        add_message(conversation_id, "assistant", assistant_text)
+    return {
+        "conversation_id": conversation_id,
+        "mode": mode,
+        "intent": decision.intent.name,
+        "policy": decision.guidance,
+        "message": assistant_text,
+        "guarded": not guard.allowed,
+    }
+
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/api/capabilities")
+def capabilities() -> dict[str, Any]:
+    return list_capabilities()
+
+
+def localize(zh_text: str, en_text: str, language: str) -> str:
+    return zh_text if language.lower().startswith("zh") else en_text

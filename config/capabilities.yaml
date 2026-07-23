@@ -1,0 +1,45 @@
+capabilities:
+  text_chat:
+    enabled: true
+    provider_config: model.yaml
+    notes:
+      zh: 当前版本唯一启用能力，使用 OpenAI-compatible Chat Completions API。
+      en: The only enabled capability in the current version. Uses the OpenAI-compatible Chat Completions API.
+
+  image_generation:
+    enabled: false
+    provider_config: future
+    rules:
+      require_parent_approval: true
+      child_safe_prompting: true
+      no_real_person_impersonation: true
+    notes:
+      zh: 预留图片生成能力。未来可接 OpenAI Images、Stable Diffusion、ComfyUI 或其他兼容服务。
+      en: Reserved for image generation. Future providers may include OpenAI Images, Stable Diffusion, ComfyUI, or compatible services.
+
+  speech_generation:
+    enabled: false
+    provider_config: future
+    rules:
+      require_parent_approval: true
+      no_voice_clone_without_consent: true
+    notes:
+      zh: 预留语音生成能力。未来可接 TTS 服务。
+      en: Reserved for speech generation. Future providers may include TTS services.
+
+  speech_recognition:
+    enabled: false
+    provider_config: future
+    rules:
+      require_parent_approval: true
+      avoid_collecting_sensitive_audio: true
+    notes:
+      zh: 预留语音识别能力。未来可接 Whisper 或其他 ASR 服务。
+      en: Reserved for speech recognition. Future providers may include Whisper or other ASR services.
+
+  moderation:
+    enabled: false
+    provider_config: future
+    notes:
+      zh: 预留独立审核能力。当前版本主要依靠策略引擎和输出检查。
+      en: Reserved for standalone moderation. The current version mainly uses the policy engine and output guard.

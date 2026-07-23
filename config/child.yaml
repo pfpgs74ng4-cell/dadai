@@ -1,0 +1,11 @@
+child_name: 女儿
+age: 10
+daily_minutes: 45
+keep_history: true
+
+rules:
+  essay_generation: forbidden
+  direct_math_answer: forbidden
+  code_generation: guided
+  image_generation: allowed
+  web_access: forbidden

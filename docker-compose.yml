@@ -1,0 +1,18 @@
+services:
+  dadai:
+    build: .
+    container_name: dadai
+    environment:
+      DADAI_MODEL_PROVIDER: ${DADAI_MODEL_PROVIDER:-public_api}
+      DADAI_MODEL_BASE_URL: ${DADAI_MODEL_BASE_URL:-https://api.openai.com/v1}
+      DADAI_MODEL: ${DADAI_MODEL:-gpt-4.1-mini}
+      DADAI_API_KEY: ${DADAI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "${DADAI_HOST:-127.0.0.1}:${DADAI_PORT:-8787}:8787"
+    volumes:
+      - ./config:/app/config
+      - ./data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

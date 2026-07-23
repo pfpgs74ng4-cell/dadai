@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dadai</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <strong>Dadai</strong>
+        </div>
+        <button id="newChat" class="secondary" data-i18n="new_chat">新建对话</button>
+        <a class="parent-link" href="/parent" data-i18n="parent_rules">家长规则</a>
+      </aside>
+
+      <section class="chat-panel">
+        <header class="chat-header">
+          <h1>Dadai</h1>
+          <span id="status" class="status" data-i18n="local_first">本地优先</span>
+        </header>
+
+        <div id="messages" class="messages" aria-live="polite">
+          <article class="message assistant">
+            <p data-i18n="welcome">你好，我是 Dadai。你可以问学习、写作或编程问题，我会一步一步陪你做。</p>
+          </article>
+        </div>
+
+        <form id="chatForm" class="composer">
+          <textarea id="messageInput" rows="2" maxlength="4000" placeholder="问点什么吧" data-i18n-placeholder="ask_placeholder"></textarea>
+          <button type="submit" data-i18n="send">发送</button>
+        </form>
+      </section>
+    </main>
+    <script src="/static/i18n.js"></script>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

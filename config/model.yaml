@@ -1,0 +1,46 @@
+active_provider: public_api
+
+defaults:
+  temperature: 0.4
+  timeout_seconds: 120
+
+providers:
+  public_api:
+    type: openai_compatible
+    base_url: https://api.openai.com/v1
+    api_key_env: DADAI_API_KEY
+    requires_api_key: true
+    model: gpt-4.1-mini
+
+  ollama_local:
+    type: openai_compatible
+    base_url: http://localhost:11434/v1
+    api_key_env: OLLAMA_API_KEY
+    api_key: ollama
+    model: devstral:latest
+
+  lm_studio:
+    type: openai_compatible
+    base_url: http://localhost:1234/v1
+    api_key: local
+    model: local-model
+
+  llama_cpp:
+    type: openai_compatible
+    base_url: http://localhost:8080/v1
+    api_key: local
+    model: local-model
+
+  openai:
+    type: openai_compatible
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    requires_api_key: true
+    model: gpt-4.1-mini
+
+  local_vllm:
+    type: openai_compatible
+    base_url: http://localhost:8000/v1
+    api_key_env: LOCAL_MODEL_API_KEY
+    api_key: local
+    model: your-local-model

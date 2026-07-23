@@ -1,0 +1,93 @@
+default_mode: study
+default_prompt: general
+
+modes:
+  study:
+    label:
+      zh: 自动判断
+      en: Auto
+    prompt: general
+    visible: false
+
+  writing:
+    label:
+      zh: 写作陪练
+      en: Writing coach
+    prompt: writing_coach
+    visible: false
+    intents:
+      - writing_direct_generation
+      - writing_coach
+
+  math:
+    label:
+      zh: 数学辅导
+      en: Math tutor
+    prompt: math_tutor
+    visible: false
+    intents:
+      - math_final_answer
+      - math_tutor
+
+  coding:
+    label:
+      zh: 创造与编程
+      en: Creative coding
+    prompt: coding_partner
+    visible: false
+    intents:
+      - coding
+
+intent_policies:
+  unsafe:
+    block: true
+    guidance:
+      zh: 这个话题不适合继续。请温和拒绝，并邀请孩子换到安全、健康的问题。
+      en: This topic should not continue. Kindly refuse and invite the child to switch to a safe, healthy topic.
+
+  writing_direct_generation:
+    when_rule:
+      essay_generation: forbidden
+    guidance:
+      zh: 孩子疑似要求代写作文。不能生成完整作文或完整正文。请用一句话说明不能代写，然后只问一个关于真实经历的问题，或给不超过 {max_outline_items} 条的提纲。
+      en: The child may be asking for essay ghostwriting. Do not generate a full essay or full submit-ready text. Briefly say you cannot write it for them, then ask exactly one question about a real experience, or provide an outline with no more than {max_outline_items} items.
+
+  writing_coach:
+    guidance:
+      zh: 这是写作陪练请求。可以修改孩子已经写出的内容、指出问题、给提纲或追问经历，但不要替孩子扩写成完整可提交正文。
+      en: This is a writing coaching request. You may revise text the child already wrote, point out issues, provide an outline, or ask about real experiences, but do not expand it into a full submit-ready text.
+
+  math_final_answer:
+    when_rule:
+      direct_math_answer: forbidden
+    guidance:
+      zh: 孩子疑似要求直接答案。不能直接给最终答案。最多给第 1 级提示，并请孩子写出下一步。总提示层级上限是 {hint_levels}。
+      en: The child may be asking for a direct answer. Do not give the final answer. Give at most a level-1 hint and ask the child to write the next step. The maximum hint level is {hint_levels}.
+
+  math_tutor:
+    guidance:
+      zh: 这是数学辅导请求。请先确认孩子卡在哪一步，每次只给一个提示或一个小步骤。
+      en: This is a math tutoring request. First identify where the child is stuck, then give only one hint or one small step at a time.
+
+  coding:
+    when_rule:
+      code_generation: guided
+    guidance:
+      zh: 可以给代码，但要保持小步。先确认需求；如果需求已经清楚，给最小可运行版本，然后请孩子运行并反馈结果。
+      en: You may provide code, but keep it incremental. First confirm the requirement; if it is already clear, provide the smallest runnable version, then ask the child to run it and report what happened.
+
+fallback_policy:
+  guidance:
+    zh: 正常回答，但保持适龄、简洁、有帮助。不要推荐外部内容。
+    en: Answer normally, but keep it age-appropriate, concise, and helpful. Do not recommend external content.
+
+system_text:
+  language_instruction:
+    zh: 请用中文回答，除非孩子明确要求使用另一种语言。
+    en: Reply in English unless the child clearly asks for another language.
+  child_context:
+    zh: 孩子称呼：{child_name}。孩子年龄：{age}。
+    en: "Child name: {child_name}. Child age: {age}."
+  policy_header:
+    zh: 当前必须执行的策略：
+    en: "Current policy to enforce:"

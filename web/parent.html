@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dadai 家长规则</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <main class="parent-shell">
+      <header class="parent-header">
+        <div>
+          <span class="eyebrow">Dadai</span>
+          <h1 data-i18n="parent_rules">家长规则</h1>
+        </div>
+        <a class="parent-link" href="/" data-i18n="back_to_chat">返回聊天</a>
+      </header>
+
+      <section class="settings">
+        <div class="grid">
+          <label>
+            <span data-i18n="child_name">孩子称呼</span>
+            <input id="childName" type="text" />
+          </label>
+          <label>
+            <span data-i18n="age">年龄</span>
+            <input id="age" type="number" min="3" max="18" />
+          </label>
+          <label>
+            <span data-i18n="daily_minutes">每日分钟</span>
+            <input id="dailyMinutes" type="number" min="5" max="240" />
+          </label>
+          <label class="check">
+            <input id="keepHistory" type="checkbox" />
+            <span data-i18n="keep_history">保留对话记录</span>
+          </label>
+        </div>
+
+        <div class="rule-grid">
+          <label>
+            <span data-i18n="essay_generation">直接写作文</span>
+            <select id="essayGeneration">
+              <option value="forbidden" data-i18n="forbidden">禁止</option>
+              <option value="allowed" data-i18n="allowed">允许</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="direct_math_answer">直接给数学答案</span>
+            <select id="directMathAnswer">
+              <option value="forbidden" data-i18n="forbidden">禁止</option>
+              <option value="allowed" data-i18n="allowed">允许</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="code_generation">生成代码</span>
+            <select id="codeGeneration">
+              <option value="guided" data-i18n="guided">引导式</option>
+              <option value="allowed" data-i18n="allowed">允许</option>
+              <option value="forbidden" data-i18n="forbidden">禁止</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="image_generation">图片生成</span>
+            <select id="imageGeneration">
+              <option value="allowed" data-i18n="allowed">允许</option>
+              <option value="forbidden" data-i18n="forbidden">禁止</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="web_access">网页访问</span>
+            <select id="webAccess">
+              <option value="forbidden" data-i18n="forbidden">禁止</option>
+              <option value="allowed" data-i18n="allowed">允许</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="actions">
+          <button id="loadConfig" class="secondary" data-i18n="load_config">读取配置</button>
+          <button id="saveConfig" data-i18n="save_rules">保存规则</button>
+          <span id="status" class="status"></span>
+        </div>
+      </section>
+    </main>
+    <script src="/static/i18n.js"></script>
+    <script src="/static/parent.js"></script>
+  </body>
+</html>

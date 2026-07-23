@@ -1,0 +1,23 @@
+writing:
+  direct_generation: deny
+  outline: allow
+  revision: allow
+  questioning: required
+  max_outline_items: 6
+
+math:
+  final_answer: delayed
+  hint_levels: 3
+  require_child_attempt: true
+
+knowledge:
+  age_appropriate: true
+  avoid_infinite_extension: true
+
+coding:
+  code_generation: allow
+  require_requirement_description: true
+  require_test_feedback: true
+
+image:
+  generation: placeholder
