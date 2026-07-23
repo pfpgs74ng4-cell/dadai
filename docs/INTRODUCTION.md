@@ -11,7 +11,7 @@ Dadai 的出发点是给孩子一个干净、克制、受家长规则约束的 A
 ### 功能
 
 - 孩子端聊天页面：输入、对话、新建对话。
-- 家长规则配置：年龄、每日使用时长、是否保留记录、作文/数学/代码等规则。
+- 家长规则配置：密码保护、年龄、每日使用时长、是否保留记录、作文/数学/代码等规则。
 - 策略引擎：识别孩子真实意图，选择合适 prompt 和限制策略。
 - 输出检查：防止模型直接输出完整作文、直接数学答案等。
 - 多语言：前端按浏览器语言显示中文或英文，后端按语言选择 prompt 和策略 guidance。
@@ -52,7 +52,7 @@ The first version focuses on one core goal:
 ### Features
 
 - Child chat page: input, conversation area, and new chat.
-- Parent rules: age, daily time limit, chat history retention, writing/math/code rules, and more.
+- Parent rules: password protection, age, daily time limit, chat history retention, writing/math/code rules, and more.
 - Policy engine: detects the child's real intent, selects the right prompt, and applies the right constraints.
 - Output guard: reduces the chance of full essay generation, direct math answers, and similar risky outputs.
 - Multilingual UI and prompts: the frontend follows browser language, and the backend selects prompts and policy guidance by language.

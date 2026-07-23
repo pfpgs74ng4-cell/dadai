@@ -1,8 +1,8 @@
-child_name: 女儿
+child_name: Sugar
 age: 10
-daily_minutes: 45
+parent_password: dadai
+daily_minutes: 120
 keep_history: true
-
 rules:
   essay_generation: forbidden
   direct_math_answer: forbidden

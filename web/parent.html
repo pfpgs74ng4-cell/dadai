@@ -30,6 +30,10 @@
             <span data-i18n="daily_minutes">每日分钟</span>
             <input id="dailyMinutes" type="number" min="5" max="240" />
           </label>
+          <label>
+            <span data-i18n="new_parent_password">新家长密码</span>
+            <input id="newParentPassword" type="password" autocomplete="new-password" />
+          </label>
           <label class="check">
             <input id="keepHistory" type="checkbox" />
             <span data-i18n="keep_history">保留对话记录</span>
@@ -81,6 +85,16 @@
           <span id="status" class="status"></span>
         </div>
       </section>
+      <dialog id="passwordDialog" class="password-dialog">
+        <form id="passwordForm" method="dialog">
+          <h2 data-i18n="parent_password">家长密码</h2>
+          <input id="passwordPromptInput" type="password" autocomplete="current-password" />
+          <div class="dialog-actions">
+            <button id="cancelPassword" class="secondary" type="button" data-i18n="cancel">取消</button>
+            <button type="submit" data-i18n="confirm">确认</button>
+          </div>
+        </form>
+      </dialog>
     </main>
     <script src="/static/i18n.js"></script>
     <script src="/static/parent.js"></script>

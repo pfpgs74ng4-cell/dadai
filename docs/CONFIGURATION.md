@@ -7,9 +7,10 @@
 文件：[config/child.yaml](../config/child.yaml)
 
 ```yaml
-child_name: 女儿
+child_name: Sugar
 age: 10
-daily_minutes: 45
+parent_password: dadai
+daily_minutes: 120
 keep_history: true
 
 rules:
@@ -19,6 +20,8 @@ rules:
   image_generation: allowed
   web_access: forbidden
 ```
+
+`parent_password` 用来保护家长规则页面的配置接口。给孩子使用前请把默认值改掉。
 
 ### 角色和策略配置
 
@@ -241,9 +244,10 @@ speech_recognition:
 File: [config/child.yaml](../config/child.yaml)
 
 ```yaml
-child_name: 女儿
+child_name: Sugar
 age: 10
-daily_minutes: 45
+parent_password: dadai
+daily_minutes: 120
 keep_history: true
 
 rules:
@@ -253,6 +257,8 @@ rules:
   image_generation: allowed
   web_access: forbidden
 ```
+
+`parent_password` controls access to the Parent Rules page API. Change the default value before letting a child use the app.
 
 ### Mode and Policy Configuration
 

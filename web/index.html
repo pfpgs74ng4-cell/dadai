@@ -7,18 +7,27 @@
     <link rel="stylesheet" href="/static/style.css" />
   </head>
   <body>
-    <main class="app-shell">
+    <main id="appShell" class="app-shell">
       <aside class="sidebar">
         <div class="brand">
           <strong>Dadai</strong>
         </div>
         <button id="newChat" class="secondary" data-i18n="new_chat">新建对话</button>
-        <a class="parent-link" href="/parent" data-i18n="parent_rules">家长规则</a>
+        <nav class="conversation-list" aria-label="Chat history">
+          <span class="eyebrow" data-i18n="chat_history">对话历史</span>
+          <div id="conversationList" class="conversation-items"></div>
+        </nav>
+        <a id="parentRulesLink" class="parent-link" href="/parent" data-i18n="parent_rules">家长规则</a>
       </aside>
 
       <section class="chat-panel">
         <header class="chat-header">
-          <h1>Dadai</h1>
+          <div class="header-title">
+            <button id="sidebarToggle" class="icon-button" type="button" aria-label="Toggle sidebar" title="Toggle sidebar">
+              <span aria-hidden="true">☰</span>
+            </button>
+            <h1>Dadai</h1>
+          </div>
           <span id="status" class="status" data-i18n="local_first">本地优先</span>
         </header>
 
@@ -34,6 +43,16 @@
         </form>
       </section>
     </main>
+    <dialog id="passwordDialog" class="password-dialog">
+      <form id="passwordForm" method="dialog">
+        <h2 data-i18n="parent_password">家长密码</h2>
+        <input id="passwordPromptInput" type="password" autocomplete="current-password" />
+        <div class="dialog-actions">
+          <button id="cancelPassword" class="secondary" type="button" data-i18n="cancel">取消</button>
+          <button type="submit" data-i18n="confirm">确认</button>
+        </div>
+      </form>
+    </dialog>
     <script src="/static/i18n.js"></script>
     <script src="/static/app.js"></script>
   </body>

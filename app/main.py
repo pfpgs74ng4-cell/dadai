@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -38,6 +38,7 @@ class ChatRequest(BaseModel):
 class ParentConfig(BaseModel):
     child_name: str
     age: int = Field(ge=3, le=18)
+    parent_password: str | None = Field(default=None, min_length=1, max_length=128)
     daily_minutes: int = Field(ge=5, le=240)
     keep_history: bool = True
     rules: dict[str, Any]
@@ -45,6 +46,10 @@ class ParentConfig(BaseModel):
 
 class UsageHeartbeat(BaseModel):
     minutes: int = Field(default=1, ge=1, le=5)
+
+
+class ParentPasswordRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
 
 
 @app.on_event("startup")
@@ -63,15 +68,27 @@ def parent() -> FileResponse:
 
 
 @app.get("/api/config")
-def get_config() -> dict[str, Any]:
-    return load_child_config()
+def get_config(x_dadai_parent_password: str | None = Header(default=None)) -> dict[str, Any]:
+    config = load_child_config()
+    require_parent_password(config, x_dadai_parent_password)
+    return public_parent_config(config)
 
 
 @app.put("/api/config")
-def update_config(config: ParentConfig) -> dict[str, Any]:
+def update_config(config: ParentConfig, x_dadai_parent_password: str | None = Header(default=None)) -> dict[str, Any]:
+    current = load_child_config()
+    require_parent_password(current, x_dadai_parent_password)
     data = config.model_dump()
+    if not data.get("parent_password"):
+        data["parent_password"] = current.get("parent_password", "dadai")
     save_child_config(data)
-    return data
+    return public_parent_config(data)
+
+
+@app.post("/api/parent/verify")
+def verify_parent_password(payload: ParentPasswordRequest) -> dict[str, bool]:
+    require_parent_password(load_child_config(), payload.password)
+    return {"ok": True}
 
 
 @app.get("/api/conversations")
@@ -84,7 +101,7 @@ def usage() -> dict[str, int]:
     config = load_child_config()
     return {
         "used_minutes": get_today_usage_minutes(),
-        "daily_minutes": int(config.get("daily_minutes", 45)),
+        "daily_minutes": int(config.get("daily_minutes", 120)),
     }
 
 
@@ -92,7 +109,7 @@ def usage() -> dict[str, int]:
 def usage_heartbeat(payload: UsageHeartbeat) -> dict[str, int]:
     config = load_child_config()
     used = add_usage_minutes(payload.minutes)
-    return {"used_minutes": used, "daily_minutes": int(config.get("daily_minutes", 45))}
+    return {"used_minutes": used, "daily_minutes": int(config.get("daily_minutes", 120))}
 
 
 @app.get("/api/conversations/{conversation_id}")
@@ -103,7 +120,7 @@ def conversation_messages(conversation_id: str) -> list[dict[str, str]]:
 @app.post("/api/chat")
 async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
     child_config = load_child_config()
-    daily_minutes = int(child_config.get("daily_minutes", 45))
+    daily_minutes = int(child_config.get("daily_minutes", 120))
     if get_today_usage_minutes() >= daily_minutes:
         return {
             "conversation_id": payload.conversation_id,
@@ -185,3 +202,15 @@ def capabilities() -> dict[str, Any]:
 
 def localize(zh_text: str, en_text: str, language: str) -> str:
     return zh_text if language.lower().startswith("zh") else en_text
+
+
+def require_parent_password(config: dict[str, Any], password: str | None) -> None:
+    expected = str(config.get("parent_password") or "")
+    if expected and password != expected:
+        raise HTTPException(status_code=401, detail="Invalid parent password")
+
+
+def public_parent_config(config: dict[str, Any]) -> dict[str, Any]:
+    data = dict(config)
+    data.pop("parent_password", None)
+    return data
