@@ -76,10 +76,15 @@ intent_policies:
       zh: 可以给代码，但要保持小步。先确认需求；如果需求已经清楚，给最小可运行版本，然后请孩子运行并反馈结果。
       en: You may provide code, but keep it incremental. First confirm the requirement; if it is already clear, provide the smallest runnable version, then ask the child to run it and report what happened.
 
+  interest:
+    guidance:
+      zh: 这是健康兴趣交流请求。可以聊游戏攻略技巧、体育运动、画画、吉他等文体兴趣。回答要适龄、实用、鼓励实践；不要推荐氪金、抽卡、刷时长、外部社区或成瘾式玩法。
+      en: This is a healthy interest conversation. You may discuss game tips, sports, drawing, guitar, and similar hobbies. Keep answers age-appropriate, practical, and practice-oriented. Do not recommend spending money, loot boxes, long play sessions, external communities, or addictive play patterns.
+
 fallback_policy:
   guidance:
-    zh: 正常回答，但保持适龄、简洁、有帮助。不要推荐外部内容。
-    en: Answer normally, but keep it age-appropriate, concise, and helpful. Do not recommend external content.
+    zh: 正常回答，但保持适龄、简洁、有帮助。可以围绕学习、编程、游戏技巧、体育运动、画画和音乐等健康兴趣交流；不要推荐外部链接、社区、氪金或无限延伸话题。
+    en: Answer normally, but keep it age-appropriate, concise, and helpful. You may discuss learning, coding, game tips, sports, drawing, music, and other healthy interests. Do not recommend external links, communities, spending money, or endless topic expansion.
 
 system_text:
   language_instruction:

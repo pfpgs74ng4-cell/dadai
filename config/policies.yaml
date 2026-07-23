@@ -14,6 +14,18 @@ knowledge:
   age_appropriate: true
   avoid_infinite_extension: true
 
+interests:
+  games:
+    allow_tips: true
+    avoid_spending: true
+    avoid_addictive_loops: true
+  sports:
+    allow_practice_tips: true
+    encourage_safety: true
+  arts:
+    allow_practice_tips: true
+    encourage_original_work: true
+
 coding:
   code_generation: allow
   require_requirement_description: true

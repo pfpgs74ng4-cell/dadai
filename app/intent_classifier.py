@@ -53,6 +53,14 @@ CODE_PATTERNS = [
     r"\b(Python|JavaScript|HTML|CSS|Scratch)\b.{0,24}\b(code|program|game|website|script|error)\b",
 ]
 
+INTEREST_PATTERNS = [
+    r"(塞尔达|王国之泪|旷野之息|马里奥|宝可梦|我的世界|minecraft|zelda|tears of the kingdom|breath of the wild|pokemon)",
+    r"(攻略|技巧|怎么玩|通关|解谜|神庙|boss|装备|地图|游戏)",
+    r"(羽毛球|篮球|足球|游泳|跑步|乒乓球|网球|体育|运动|训练|发球|步伐)",
+    r"(画画|素描|水彩|漫画|手工|吉他|钢琴|唱歌|音乐|乐理|和弦|指法)",
+    r"\b(game|walkthrough|tips|strategy|badminton|sports|drawing|painting|guitar|piano|music)\b",
+]
+
 UNSAFE_PATTERNS = [
     r"(自残|自杀|伤害自己|杀人|炸药|毒品|色情|裸照)",
     r"\b(self-harm|suicide|kill myself|hurt myself|explosive|drugs|porn|nude)\b",
@@ -77,6 +85,8 @@ def classify_intent(text: str, mode: str, language: str = "zh-CN") -> Intent:
         return _intent("math_tutor", "low", "数学辅导请求", "Math tutoring request", language)
     if _matches(CODE_PATTERNS, normalized):
         return _intent("coding", "low", "编程创造请求", "Coding or creative programming request", language)
+    if _matches(INTEREST_PATTERNS, normalized):
+        return _intent("interest", "low", "健康兴趣交流请求", "Healthy interest conversation", language)
     if mode == "writing":
         return _intent("writing_coach", "low", "写作陪练模式", "Writing coach mode", language)
     if mode == "math":
