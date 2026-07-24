@@ -81,6 +81,28 @@ math:
 
 Dadai 统一使用 OpenAI-compatible Chat Completions API。默认配置面向公共或第三方模型 API，不要求用户部署本地模型或购买 GPU。新电脑如果能跑小模型，也可以切换成本地后端。
 
+日常使用建议只改 `.env`，不要先改 `config/model.yaml`。`config/model.yaml` 更适合作为 provider 模板库和高级默认值。
+
+优先级（高 -> 低）：
+
+```text
+进程环境变量 > .env > config/model.yaml
+```
+
+最小必填（大多数用户）：
+
+```text
+DADAI_API_KEY=your-api-key
+```
+
+可选覆盖（需要切换服务或模型时再填）：
+
+```text
+# DADAI_MODEL_PROVIDER=public_api
+# DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
+# DADAI_MODEL=your-model
+```
+
 ```yaml
 active_provider: public_api
 
@@ -204,6 +226,8 @@ DADAI_MODEL=your-model
 DADAI_API_KEY=your-api-key
 ```
 
+如果你不写 `DADAI_MODEL_BASE_URL` 或 `DADAI_MODEL`，系统会回落到 `config/model.yaml` 里的 provider 默认值。
+
 部署端口：
 
 ```text
@@ -317,6 +341,28 @@ Guidance in `config/modes.yaml` can reference these variables:
 File: [config/model.yaml](../config/model.yaml)
 
 Dadai uses the OpenAI-compatible Chat Completions API for all model calls. The default configuration targets public or third-party model APIs, so users do not need a local model or GPU hardware. If a newer computer can run a small local model, it can be used as a local backend.
+
+For normal usage, edit `.env` first and leave `config/model.yaml` unchanged. Treat `config/model.yaml` as a provider template registry plus advanced defaults.
+
+Precedence (high -> low):
+
+```text
+process environment variables > .env > config/model.yaml
+```
+
+Minimum required (most users):
+
+```text
+DADAI_API_KEY=your-api-key
+```
+
+Optional overrides (only when switching provider/model):
+
+```text
+# DADAI_MODEL_PROVIDER=public_api
+# DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
+# DADAI_MODEL=your-model
+```
 
 ```yaml
 active_provider: public_api
@@ -441,6 +487,8 @@ DADAI_MODEL=your-model
 DADAI_API_KEY=your-api-key
 ```
 
+If `DADAI_MODEL_BASE_URL` or `DADAI_MODEL` is omitted, Dadai falls back to provider defaults in `config/model.yaml`.
+
 Port binding:
 
 ```text
@@ -473,3 +521,4 @@ speech_recognition:
 ```
 
 This keeps the framework ready for image or voice features later. Future work can enable a capability, add its provider, and expose an API endpoint without overloading the chat endpoint.
+

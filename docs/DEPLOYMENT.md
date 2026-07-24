@@ -2,426 +2,169 @@
 
 ## 中文
 
-Dadai 默认只监听 `127.0.0.1`，适合先做个人或家庭实验。不要在没有认证和 HTTPS 的情况下直接暴露到公网。
+这份文档只做一件事：帮你快速选一个启动方式并跑起来。
 
-### 推荐方式：Docker
+### 先选一种启动方式
 
-适合 Linux、macOS、Windows Docker Desktop。
+1. Docker（推荐，跨平台统一）
+2. Windows 脚本（不想装 Docker）
+3. Linux 本地 Python（开发/调试）
+
+### 0. 先准备模型配置（所有方式都需要）
 
 ```bash
 cp .env.example .env
+```
+
+编辑 `.env`。最少修改 `DADAI_API_KEY`；其余两项是可选覆盖：
+
+```text
+DADAI_API_KEY=your-api-key
+# DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
+# DADAI_MODEL=your-model
+```
+
+### 1) Docker（推荐）
+
+```bash
 docker compose up --build
 ```
 
-打开：
+默认是局域网可访问（`DADAI_HOST=0.0.0.0`）：
 
 ```text
-http://127.0.0.1:8787
+本机: http://127.0.0.1:8787
+局域网: http://<你的局域网IP>:8787
 ```
 
-### 模型 API
-
-Dadai 不要求本地部署模型。普通用户可以直接使用公共或第三方模型 API，只要它兼容 OpenAI-style `/chat/completions`。
-
-如果新电脑本地已经能跑小模型，也可以直接使用本地模型服务。常见选择包括 Ollama、LM Studio、llama.cpp server 和 vLLM。
-
-`.env` 示例：
+如果你只想本机访问，把 `.env` 改成：
 
 ```text
-DADAI_MODEL_PROVIDER=public_api
-DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
-DADAI_MODEL=your-model
-DADAI_API_KEY=your-api-key
+DADAI_HOST=127.0.0.1
 ```
 
-### Linux 直接运行
-
-```bash
-cd dadai
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8787
-```
-
-### Windows 部署
-
-Windows 下部署是方便的，推荐三种方式。
-
-#### 方式一：Windows 启动脚本
-
-这是最直接的方式。
-
-1. 安装 Python 3.12 或更新版本，并确保 `python` 在 PATH 中。
-2. 在 Dadai 目录运行：
+### 2) Windows 脚本（不使用 Docker）
 
 ```powershell
 .\scripts\start_windows.ps1
 ```
 
-如果 PowerShell 执行策略阻止脚本，可以改用：
+如果 PowerShell 执行策略限制：
 
 ```cmd
 scripts\start_windows.bat
 ```
 
-脚本会自动创建 `.env`、创建 `.venv`、安装依赖并启动服务。
-
-启动前请编辑 `.env`，填入模型 API：
-
-```text
-DADAI_MODEL_PROVIDER=public_api
-DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
-DADAI_MODEL=your-model
-DADAI_API_KEY=your-api-key
-```
-
-打开：
-
-```text
-http://127.0.0.1:8787
-```
-
-#### 方式二：Docker Desktop
-
-这是最省心的方式。
-
-1. 安装 Docker Desktop for Windows。
-2. 在 Dadai 目录复制配置：
-
-```powershell
-copy .env.example .env
-```
-
-3. 在 `.env` 里填入模型 API：
-
-```text
-DADAI_MODEL_PROVIDER=public_api
-DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
-DADAI_MODEL=your-model
-DADAI_API_KEY=your-api-key
-```
-
-4. 启动：
-
-```powershell
-docker compose up --build
-```
-
-5. 打开：
-
-```text
-http://127.0.0.1:8787
-```
-
-#### 方式三：Windows 原生 Python
-
-适合不想装 Docker 的情况。
-
-```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-$env:DADAI_MODEL_PROVIDER="public_api"
-$env:DADAI_MODEL_BASE_URL="https://your-api.example.com/v1"
-$env:DADAI_MODEL="your-model"
-$env:DADAI_API_KEY="your-api-key"
-.venv\Scripts\uvicorn app.main:app --host 127.0.0.1 --port 8787
-```
-
-打开：
-
-```text
-http://127.0.0.1:8787
-```
-
-### 可选：本地模型
-
-本地模型服务只要兼容 OpenAI-style `/chat/completions` 即可。
-
-常见配置：
-
-```text
-Ollama:            DADAI_MODEL_BASE_URL=http://localhost:11434/v1
-LM Studio:         DADAI_MODEL_BASE_URL=http://localhost:1234/v1
-llama.cpp server:  DADAI_MODEL_BASE_URL=http://localhost:8080/v1
-vLLM:              DADAI_MODEL_BASE_URL=http://localhost:8000/v1
-```
-
-#### Ollama
-
-如果用户有本地硬件，也可以使用 Ollama：
+### 3) Linux 本地 Python（不使用 Docker）
 
 ```bash
-ollama serve
-ollama pull devstral
+./scripts/start_linux.sh
 ```
 
-本机直接运行：
+### 可选：本地模型服务
+
+如果你有本地硬件，可改为本地 OpenAI-compatible 服务：
 
 ```text
-DADAI_MODEL_PROVIDER=ollama_local
-DADAI_MODEL_BASE_URL=http://localhost:11434/v1
-DADAI_MODEL=devstral:latest
+Ollama:   DADAI_MODEL_BASE_URL=http://localhost:11434/v1
+LM Studio:DADAI_MODEL_BASE_URL=http://localhost:1234/v1
+llama.cpp:DADAI_MODEL_BASE_URL=http://localhost:8080/v1
+vLLM:     DADAI_MODEL_BASE_URL=http://localhost:8000/v1
 ```
 
-Docker 运行：
+Docker 容器访问宿主机 Ollama 请用：
 
 ```text
-DADAI_MODEL_PROVIDER=ollama_local
 DADAI_MODEL_BASE_URL=http://host.docker.internal:11434/v1
-DADAI_MODEL=devstral:latest
 ```
 
-#### LM Studio
+### 安全提醒
 
-在 LM Studio 里启动 Local Server 后：
-
-```text
-DADAI_MODEL_PROVIDER=lm_studio
-DADAI_MODEL_BASE_URL=http://localhost:1234/v1
-DADAI_MODEL=local-model
-```
-
-### 局域网访问
-
-如果要让家庭局域网设备访问，可以把 `.env` 改成：
-
-```text
-DADAI_HOST=0.0.0.0
-```
-
-然后用服务器局域网 IP 访问：
-
-```text
-http://服务器局域网IP:8787
-```
-
-局域网访问前建议至少确认：
-
-- 家庭路由器没有把端口暴露到公网。
-- 电脑防火墙只允许可信网络访问。
-- 家长规则和对话记录设置已经检查过。
-
-### 公网部署
-
-第一版不建议直接公网部署。若必须公网部署，应至少增加：
-
-- 登录认证
-- HTTPS
-- 访问日志和错误日志
-- 数据删除机制
-- 对话记录加密或脱敏
-- 反向代理和限流
-- 更严格的内容安全策略
+1. 不建议直接暴露公网。
+2. 局域网访问前确认路由器未做公网端口映射。
+3. 若必须公网部署，至少补齐认证、HTTPS、限流、日志和数据治理。
 
 ## English
 
-Dadai listens only on `127.0.0.1` by default, which is suitable for personal or family experiments. Do not expose it directly to the public internet without authentication and HTTPS.
+This guide has one goal: pick one startup path and get Dadai running fast.
 
-### Recommended: Docker
+### Choose one startup path
 
-Works on Linux, macOS, and Windows Docker Desktop.
+1. Docker (recommended, consistent across platforms)
+2. Windows script (no Docker)
+3. Native Linux Python (dev/debug)
+
+### 0. Prepare model settings first (required for all paths)
 
 ```bash
 cp .env.example .env
+```
+
+Edit `.env`. At minimum, set `DADAI_API_KEY`; the other two are optional overrides:
+
+```text
+DADAI_API_KEY=your-api-key
+# DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
+# DADAI_MODEL=your-model
+```
+
+### 1) Docker (recommended)
+
+```bash
 docker compose up --build
 ```
 
-Open:
+Default is LAN-accessible (`DADAI_HOST=0.0.0.0`):
 
 ```text
-http://127.0.0.1:8787
+Local: http://127.0.0.1:8787
+LAN:   http://<your-lan-ip>:8787
 ```
 
-### Model API
-
-Dadai does not require a locally deployed model. Most users can use a public or third-party model API as long as it is compatible with OpenAI-style `/chat/completions`.
-
-If a newer computer can already run a small local model, Dadai can use a local model server directly. Common options include Ollama, LM Studio, llama.cpp server, and vLLM.
-
-Example `.env`:
+For local-only access, set in `.env`:
 
 ```text
-DADAI_MODEL_PROVIDER=public_api
-DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
-DADAI_MODEL=your-model
-DADAI_API_KEY=your-api-key
+DADAI_HOST=127.0.0.1
 ```
 
-### Native Linux Run
-
-```bash
-cd dadai
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8787
-```
-
-### Windows Deployment
-
-Windows deployment is straightforward. Three options are recommended.
-
-#### Option 1: Windows Start Script
-
-This is the most direct path.
-
-1. Install Python 3.12 or newer, and make sure `python` is available in PATH.
-2. Run this in the Dadai directory:
+### 2) Windows script (no Docker)
 
 ```powershell
 .\scripts\start_windows.ps1
 ```
 
-If PowerShell execution policy blocks the script, use:
+If execution policy blocks it:
 
 ```cmd
 scripts\start_windows.bat
 ```
 
-The script creates `.env`, creates `.venv`, installs dependencies, and starts the service.
-
-Before chatting, edit `.env` and fill in the model API:
-
-```text
-DADAI_MODEL_PROVIDER=public_api
-DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
-DADAI_MODEL=your-model
-DADAI_API_KEY=your-api-key
-```
-
-Open:
-
-```text
-http://127.0.0.1:8787
-```
-
-#### Option 2: Docker Desktop
-
-This is the simplest path.
-
-1. Install Docker Desktop for Windows.
-2. Copy the example config in the Dadai directory:
-
-```powershell
-copy .env.example .env
-```
-
-3. Fill in the model API in `.env`:
-
-```text
-DADAI_MODEL_PROVIDER=public_api
-DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
-DADAI_MODEL=your-model
-DADAI_API_KEY=your-api-key
-```
-
-4. Start:
-
-```powershell
-docker compose up --build
-```
-
-5. Open:
-
-```text
-http://127.0.0.1:8787
-```
-
-#### Option 3: Native Windows Python
-
-Use this if you do not want Docker.
-
-```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-$env:DADAI_MODEL_PROVIDER="public_api"
-$env:DADAI_MODEL_BASE_URL="https://your-api.example.com/v1"
-$env:DADAI_MODEL="your-model"
-$env:DADAI_API_KEY="your-api-key"
-.venv\Scripts\uvicorn app.main:app --host 127.0.0.1 --port 8787
-```
-
-Open:
-
-```text
-http://127.0.0.1:8787
-```
-
-### Optional: Local Models
-
-Any local model server compatible with OpenAI-style `/chat/completions` can work.
-
-Common settings:
-
-```text
-Ollama:            DADAI_MODEL_BASE_URL=http://localhost:11434/v1
-LM Studio:         DADAI_MODEL_BASE_URL=http://localhost:1234/v1
-llama.cpp server:  DADAI_MODEL_BASE_URL=http://localhost:8080/v1
-vLLM:              DADAI_MODEL_BASE_URL=http://localhost:8000/v1
-```
-
-#### Ollama
-
-If users have local hardware, they can use Ollama:
+### 3) Native Linux Python (no Docker)
 
 ```bash
-ollama serve
-ollama pull devstral
+./scripts/start_linux.sh
 ```
 
-Native local run:
+### Optional: local model backends
+
+If you have local hardware, point to an OpenAI-compatible local backend:
 
 ```text
-DADAI_MODEL_PROVIDER=ollama_local
-DADAI_MODEL_BASE_URL=http://localhost:11434/v1
-DADAI_MODEL=devstral:latest
+Ollama:    DADAI_MODEL_BASE_URL=http://localhost:11434/v1
+LM Studio: DADAI_MODEL_BASE_URL=http://localhost:1234/v1
+llama.cpp: DADAI_MODEL_BASE_URL=http://localhost:8080/v1
+vLLM:      DADAI_MODEL_BASE_URL=http://localhost:8000/v1
 ```
 
-#### LM Studio
-
-After starting Local Server in LM Studio:
+When Docker needs host Ollama, use:
 
 ```text
-DADAI_MODEL_PROVIDER=lm_studio
-DADAI_MODEL_BASE_URL=http://localhost:1234/v1
-DADAI_MODEL=local-model
-```
-
-Docker run:
-
-```text
-DADAI_MODEL_PROVIDER=ollama_local
 DADAI_MODEL_BASE_URL=http://host.docker.internal:11434/v1
-DADAI_MODEL=devstral:latest
 ```
 
-### LAN Access
+### Security notes
 
-To allow devices on a home LAN to access Dadai, set:
+1. Public internet exposure is not recommended.
+2. Before LAN use, ensure your router is not exposing this port publicly.
+3. If public deployment is required, add auth, HTTPS, rate limits, logs, and data governance controls.
 
-```text
-DADAI_HOST=0.0.0.0
-```
-
-Then open it through the server's LAN IP:
-
-```text
-http://SERVER_LAN_IP:8787
-```
-
-Before enabling LAN access, check:
-
-- The router is not exposing the port to the public internet.
-- The computer firewall allows only trusted networks.
-- Parent rules and chat history settings have been reviewed.
-
-### Public Internet Deployment
-
-The first version is not recommended for direct public deployment. If public deployment is required, add at least:
-
-- Authentication
-- HTTPS
-- Access and error logs
-- Data deletion mechanisms
-- Chat history encryption or redaction
-- Reverse proxy and rate limiting
-- Stricter content safety policy

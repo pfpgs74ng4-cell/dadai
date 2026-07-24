@@ -15,7 +15,7 @@ An open-source AI learning companion designed to help children think, create, an
 
 Dadai is an AI chat entry point for children: no ads, no recommendation feeds, and constrained by parent-defined rules.
 
-By default, it listens only on `127.0.0.1`, which is suitable for local experiments or SSH tunnels. Model calls use the OpenAI-compatible Chat Completions API. The default path is public or third-party model APIs; if local hardware is available, Dadai can also connect to Ollama, vLLM, or llama.cpp server.
+By default, Docker listens on `0.0.0.0` so devices on your local network (for example iPad) can access it. If you want local-only access, set `DADAI_HOST=127.0.0.1` in `.env`. Model calls use the OpenAI-compatible Chat Completions API. The default path is public or third-party model APIs; if local hardware is available, Dadai can also connect to Ollama, vLLM, or llama.cpp server.
 
 If a newer computer can already run a small local model, Dadai can use it directly. Supported local OpenAI-compatible backends include Ollama, LM Studio, llama.cpp server, and vLLM.
 
@@ -49,11 +49,7 @@ Open:
 http://127.0.0.1:8787
 ```
 
-Windows users can also run:
-
-```powershell
-.\scripts\start_windows.ps1
-```
+For LAN access and non-Docker startup options, see the [Deployment Guide](docs/DEPLOYMENT.md).
 
 ### License
 
@@ -63,7 +59,7 @@ MIT. See [LICENSE](LICENSE).
 
 Dadai 是一个给儿童使用的 AI 对话入口：无广告、无推荐、受家长规则约束。
 
-默认只监听 `127.0.0.1`，适合先在本机或 SSH 隧道里实验。模型调用统一使用 OpenAI-compatible Chat Completions API，默认面向公共或第三方模型 API；如果有本地硬件，也可以接 Ollama、vLLM 或 llama.cpp server。
+Docker 默认监听 `0.0.0.0`，局域网设备（比如 iPad）可以访问；如果你希望仅本机访问，在 `.env` 设置 `DADAI_HOST=127.0.0.1`。模型调用统一使用 OpenAI-compatible Chat Completions API，默认面向公共或第三方模型 API；如果有本地硬件，也可以接 Ollama、vLLM 或 llama.cpp server。
 
 如果新电脑已经能运行小模型，也可以直接用本地模型服务。Dadai 支持 Ollama、LM Studio、llama.cpp server、vLLM 等 OpenAI-compatible 本地后端。
 
@@ -83,12 +79,12 @@ cp .env.example .env
 docker compose up --build
 ```
 
-启动前先在 `.env` 里填入可用的模型 API：
+启动前先在 `.env` 里配置模型。最少修改 `DADAI_API_KEY`；其他两项可选（不填就用 `config/model.yaml` 默认值）：
 
 ```text
-DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
-DADAI_MODEL=your-model
 DADAI_API_KEY=your-api-key
+# DADAI_MODEL_BASE_URL=https://your-api.example.com/v1
+# DADAI_MODEL=your-model
 ```
 
 打开：
@@ -97,11 +93,7 @@ DADAI_API_KEY=your-api-key
 http://127.0.0.1:8787
 ```
 
-Windows 用户也可以直接运行：
-
-```powershell
-.\scripts\start_windows.ps1
-```
+局域网访问和非 Docker 启动方式请看 [部署说明](docs/DEPLOYMENT.md)。
 
 ### License
 
