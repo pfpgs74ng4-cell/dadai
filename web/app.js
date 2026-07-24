@@ -17,6 +17,74 @@ let heartbeatTimer = null;
 const sidebarStorageKey = "dadai.sidebarCollapsed";
 const parentPasswordStorageKey = "dadai.parentPassword";
 const mathPromptPattern = /(\d+\s*[+\-*/xX×÷=]\s*\d+|怎么算|计算|解方程|分数|乘法|除法|加法|减法|几何|面积|周长|方程|口算|数学题)/;
+const scrollBottomThreshold = 96;
+const keyboardOpenThreshold = 120;
+let autoScrollPinnedToBottom = true;
+let isProgrammaticScroll = false;
+
+document.body.classList.add("chat-page");
+
+function keyboardInsetFromViewport() {
+  if (!window.visualViewport) {
+    return 0;
+  }
+  const viewport = window.visualViewport;
+  const inset = Math.max(0, window.innerHeight - (viewport.height + viewport.offsetTop));
+  const hasInputFocus = document.activeElement === input;
+  if (!hasInputFocus && inset < keyboardOpenThreshold) {
+    return 0;
+  }
+  return Math.round(inset);
+}
+
+function applyKeyboardInset() {
+  const inset = keyboardInsetFromViewport();
+  const keyboardOpen = inset >= keyboardOpenThreshold;
+  document.body.classList.toggle("keyboard-open", keyboardOpen);
+  document.documentElement.style.setProperty("--keyboard-offset", `${inset}px`);
+  if (keyboardOpen && window.scrollY !== 0) {
+    window.scrollTo(0, 0);
+  }
+  if (autoScrollPinnedToBottom) {
+    scrollMessagesToBottom(false);
+  }
+}
+
+function isNearBottom(element) {
+  const distanceToBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
+  return distanceToBottom <= scrollBottomThreshold;
+}
+
+function scrollMessagesToBottom(force = false) {
+  if (!force && !autoScrollPinnedToBottom) {
+    return;
+  }
+  isProgrammaticScroll = true;
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  window.requestAnimationFrame(() => {
+    isProgrammaticScroll = false;
+    autoScrollPinnedToBottom = isNearBottom(messagesEl);
+  });
+}
+
+messagesEl.addEventListener("scroll", () => {
+  if (isProgrammaticScroll) {
+    return;
+  }
+  autoScrollPinnedToBottom = isNearBottom(messagesEl);
+});
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", applyKeyboardInset);
+  window.visualViewport.addEventListener("scroll", applyKeyboardInset);
+}
+window.addEventListener("resize", applyKeyboardInset);
+input.addEventListener("focus", () => {
+  window.setTimeout(applyKeyboardInset, 60);
+});
+input.addEventListener("blur", () => {
+  window.setTimeout(applyKeyboardInset, 120);
+});
 
 function escapeHtml(text) {
   return String(text)
@@ -413,7 +481,7 @@ function addMessage(role, text, options = {}) {
   article.appendChild(bubble);
   messagesEl.appendChild(article);
   if (!options.silent) {
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    scrollMessagesToBottom(true);
   }
   if (options.animate) {
     article.classList.add("message-animate-in");
@@ -574,7 +642,7 @@ async function openConversation(id, mode = "study") {
     addMessage(payload.role, payload.content, { animate: index >= 0 });
   });
   renderActiveConversation();
-  messagesEl.scrollTop = messagesEl.scrollHeight;
+  scrollMessagesToBottom(true);
 }
 
 form.addEventListener("submit", async (event) => {
@@ -585,6 +653,7 @@ form.addEventListener("submit", async (event) => {
   const requestMode = inferModeFromInput(text);
   currentMode = requestMode;
   addMessage("user", text);
+  scrollMessagesToBottom(true);
   statusEl.textContent = t("thinking");
   focusInput();
   const assistantMessage = addMessage("assistant", t("thinking_reply"), { silent: true, plainText: true, thinking: true });
@@ -621,7 +690,7 @@ form.addEventListener("submit", async (event) => {
       index += 1;
       streamedText += chunk;
       assistantMessage.innerText = streamedText;
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+      scrollMessagesToBottom(false);
       window.setTimeout(typeText, chunk.length > 0 && !/\s/.test(chunk) ? 24 : 18);
     };
     typeText();
@@ -657,4 +726,5 @@ function startHeartbeat() {
 
 startHeartbeat();
 setMode(currentMode);
+applyKeyboardInset();
 loadConversations().catch(() => {});

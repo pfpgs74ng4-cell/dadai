@@ -43,6 +43,32 @@ docker compose up --build
 DADAI_HOST=127.0.0.1
 ```
 
+#### Windows 开机自动启动（Docker Desktop + Dadai）
+
+本项目提供了 `scripts/autostart_dadai.ps1`，会在开机后等待 Docker 引擎就绪，再执行：
+
+```text
+docker compose up -d
+```
+
+日志写入：
+
+```text
+data/autostart.log
+```
+
+可通过当前用户启动项启用自动启动（只需执行一次）：
+
+```powershell
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$dockerExe = Join-Path $Env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
+$script = 'd:\1-GitRepos\dadai\scripts\autostart_dadai.ps1'
+New-ItemProperty -Path $runKey -Name 'Docker Desktop' -PropertyType String -Value ('"' + $dockerExe + '" --autostart') -Force
+New-ItemProperty -Path $runKey -Name 'DadaiAutoStart' -PropertyType String -Value ('powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $script + '"') -Force
+```
+
+如果需要关闭自动启动，删除这两个启动项即可。
+
 ### 2) Windows 脚本（不使用 Docker）
 
 ```powershell
@@ -126,6 +152,32 @@ For local-only access, set in `.env`:
 ```text
 DADAI_HOST=127.0.0.1
 ```
+
+#### Windows auto-start (Docker Desktop + Dadai)
+
+This repo includes `scripts/autostart_dadai.ps1`. On startup it waits for Docker engine readiness, then runs:
+
+```text
+docker compose up -d
+```
+
+Logs are written to:
+
+```text
+data/autostart.log
+```
+
+Enable startup entries for current user (run once):
+
+```powershell
+$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$dockerExe = Join-Path $Env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
+$script = 'd:\1-GitRepos\dadai\scripts\autostart_dadai.ps1'
+New-ItemProperty -Path $runKey -Name 'Docker Desktop' -PropertyType String -Value ('"' + $dockerExe + '" --autostart') -Force
+New-ItemProperty -Path $runKey -Name 'DadaiAutoStart' -PropertyType String -Value ('powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $script + '"') -Force
+```
+
+To disable startup, remove these two Run entries.
 
 ### 2) Windows script (no Docker)
 

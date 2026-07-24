@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Dadai Icon</title>
+  <desc id="desc">Rounded square icon with a friendly letter D mark.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#12b08a" />
+      <stop offset="100%" stop-color="#0b7d64" />
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bg)" />
+  <circle cx="64" cy="64" r="42" fill="rgba(255,255,255,0.15)" />
+  <path d="M42 34h20c20 0 34 12 34 30s-14 30-34 30H42z" fill="#fff" />
+  <path d="M54 46h7c13 0 22 7 22 18s-9 18-22 18h-7z" fill="#0f9476" />
+</svg>

@@ -36,3 +36,13 @@ def test_plain_python_mention_is_not_automatically_coding() -> None:
 def test_python_build_request_is_coding() -> None:
     intent = classify_intent("用 Python 做一个猜数字游戏", "study", "zh-CN")
     assert intent.name == "coding"
+
+
+def test_eggy_party_tips_is_interest() -> None:
+    intent = classify_intent("蛋仔派对怎么上分？", "study", "zh-CN")
+    assert intent.name == "interest"
+
+
+def test_honor_of_kings_build_is_interest() -> None:
+    intent = classify_intent("王者荣耀新手出装怎么配？", "study", "zh-CN")
+    assert intent.name == "interest"

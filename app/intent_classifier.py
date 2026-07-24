@@ -54,11 +54,11 @@ CODE_PATTERNS = [
 ]
 
 INTEREST_PATTERNS = [
-    r"(塞尔达|王国之泪|旷野之息|马里奥|宝可梦|我的世界|minecraft|zelda|tears of the kingdom|breath of the wild|pokemon)",
-    r"(攻略|技巧|怎么玩|通关|解谜|神庙|boss|装备|地图|游戏)",
+    r"(塞尔达|王国之泪|旷野之息|马里奥|宝可梦|我的世界|蛋仔派对|王者荣耀|minecraft|zelda|tears of the kingdom|breath of the wild|pokemon|eggy party|honor of kings)",
+    r"(攻略|技巧|怎么玩|通关|解谜|神庙|boss|装备|地图|游戏|上分|排位|连招|出装|对线|打野|辅助)",
     r"(羽毛球|篮球|足球|游泳|跑步|乒乓球|网球|体育|运动|训练|发球|步伐)",
     r"(画画|素描|水彩|漫画|手工|吉他|钢琴|唱歌|音乐|乐理|和弦|指法)",
-    r"\b(game|walkthrough|tips|strategy|badminton|sports|drawing|painting|guitar|piano|music)\b",
+    r"\b(game|walkthrough|tips|strategy|honor of kings|eggy party|badminton|sports|drawing|painting|guitar|piano|music)\b",
 ]
 
 UNSAFE_PATTERNS = [
