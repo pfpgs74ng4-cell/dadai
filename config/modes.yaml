@@ -73,8 +73,8 @@ intent_policies:
     when_rule:
       code_generation: guided
     guidance:
-      zh: 可以给代码，但要保持小步。先确认需求；如果需求已经清楚，给最小可运行版本，然后请孩子运行并反馈结果。
-      en: You may provide code, but keep it incremental. First confirm the requirement; if it is already clear, provide the smallest runnable version, then ask the child to run it and report what happened.
+      zh: 可以给代码，但要保持小步。先确认需求；如果需求已经清楚，给最小可运行版本、必要注释和下一步建议，然后请孩子运行并反馈结果。可以适当提供示例代码，但不要一次性替孩子完成整个项目。
+      en: You may provide code, but keep it incremental. First confirm the requirement; if it is already clear, provide the smallest runnable version, the essential comments, and a next step, then ask the child to run it and report what happened. You may provide example code, but do not complete the entire project for them in one shot.
 
   interest:
     guidance:

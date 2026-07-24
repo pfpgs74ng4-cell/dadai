@@ -5,10 +5,15 @@ from typing import Any
 
 import httpx
 
-from .config_loader import load_model_config
+from .config_loader import load_env_file, load_model_config
 
 
-async def chat(messages: list[dict[str, str]], model: str | None = None, temperature: float | None = None) -> str:
+async def chat(
+    messages: list[dict[str, str]],
+    model: str | None = None,
+    temperature: float | None = None,
+    max_tokens: int | None = None,
+) -> str:
     config = load_model_config()
     provider = active_provider(config)
     if provider.get("type") != "openai_compatible":
@@ -19,12 +24,21 @@ async def chat(messages: list[dict[str, str]], model: str | None = None, tempera
     if not selected_model:
         raise ValueError("No model configured")
 
-    selected_temperature = temperature if temperature is not None else float(defaults.get("temperature", 0.4))
+    selected_temperature = temperature if temperature is not None else float(defaults.get("temperature", 0.6))
     timeout_seconds = float(defaults.get("timeout_seconds", 120))
-    return await chat_openai_compatible(provider, messages, selected_model, selected_temperature, timeout_seconds)
+    selected_max_tokens = max_tokens if max_tokens is not None else int(defaults.get("max_tokens", 420))
+    return await chat_openai_compatible(
+        provider,
+        messages,
+        selected_model,
+        selected_temperature,
+        timeout_seconds,
+        selected_max_tokens,
+    )
 
 
 def active_provider(config: dict[str, Any]) -> dict[str, Any]:
+    load_env_file()
     provider_name = os.getenv("DADAI_MODEL_PROVIDER") or config.get("active_provider")
     providers = config.get("providers", {})
     provider = providers.get(provider_name)
@@ -39,8 +53,11 @@ async def chat_openai_compatible(
     model: str,
     temperature: float,
     timeout_seconds: float,
+    max_tokens: int,
 ) -> str:
     base_url = str(os.getenv("DADAI_MODEL_BASE_URL") or provider.get("base_url", "")).rstrip("/")
+    if "host.docker.internal" in base_url:
+        base_url = base_url.replace("host.docker.internal", "127.0.0.1")
     if not base_url:
         raise ValueError("Model provider base_url is required")
 
@@ -49,7 +66,7 @@ async def chat_openai_compatible(
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
-    payload = {"model": model, "messages": messages, "temperature": temperature}
+    payload = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
     async with httpx.AsyncClient(timeout=timeout_seconds) as client:
         response = await client.post(f"{base_url}/chat/completions", headers=headers, json=payload)
         response.raise_for_status()
@@ -67,3 +84,4 @@ def api_key_for(provider: dict[str, Any]) -> str:
     if provider.get("requires_api_key") and api_key.strip() in {"", "your-api-key"}:
         raise ValueError(f"Model API key is required. Set {provider.get('api_key_env') or 'api_key'}.")
     return api_key
+

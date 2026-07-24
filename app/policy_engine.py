@@ -59,6 +59,16 @@ def decide_policy(child_input: str, mode: str, language: str = "zh-CN") -> Polic
             language_instruction,
             policy_header,
             guidance,
+            localize(
+                "回复时请优先用更自然、完整、像真人交流的方式。每次至少给出 2-4 个完整句子，避免过短、像提示词或捣糨糊。",
+                "When replying, prefer a natural, complete, human-like tone. Give at least 2-4 full sentences each time instead of short, abrupt fragments.",
+                language,
+            ),
+            localize(
+                "如果孩子在学习或编程中遇到问题，先给一个小步骤提示，再邀请孩子继续尝试；不要只说‘你可以试试’这种空话。",
+                "If the child is stuck while learning or coding, give one small step first and invite them to continue. Avoid empty phrases like 'you can try'.",
+                language,
+            ),
         ]
     )
     return PolicyDecision(True, intent, system_prompt, guidance)
@@ -131,3 +141,4 @@ def localized_config(value: dict[str, str], language: str, fallback_zh: str, fal
 
 def localize(zh_text: str, en_text: str, language: str) -> str:
     return zh_text if language.lower().startswith("zh") else en_text
+

@@ -24,11 +24,13 @@ def init_db() -> None:
                 id TEXT PRIMARY KEY,
                 mode TEXT NOT NULL,
                 title TEXT NOT NULL,
+                summary TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
             """
         )
+        ensure_column(connection, "conversations", "summary", "TEXT NOT NULL DEFAULT ''")
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS usage_events (
@@ -53,10 +55,17 @@ def init_db() -> None:
         )
 
 
+def ensure_column(connection: sqlite3.Connection, table_name: str, column_name: str, definition: str) -> None:
+    columns = connection.execute(f"PRAGMA table_info({table_name})").fetchall()
+    if any(column[1] == column_name for column in columns):
+        return
+    connection.execute(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}")
+
+
 def create_conversation(conversation_id: str, mode: str, title: str) -> None:
     with get_connection() as connection:
         connection.execute(
-            "INSERT OR IGNORE INTO conversations (id, mode, title) VALUES (?, ?, ?)",
+            "INSERT OR IGNORE INTO conversations (id, mode, title, summary) VALUES (?, ?, ?, '')",
             (conversation_id, mode, title),
         )
 
@@ -70,6 +79,23 @@ def add_message(conversation_id: str, role: str, content: str) -> None:
         connection.execute(
             "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (conversation_id,),
+        )
+
+
+def get_conversation_summary(conversation_id: str) -> str:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT summary FROM conversations WHERE id = ?",
+            (conversation_id,),
+        ).fetchone()
+    return str(row["summary"] if row else "")
+
+
+def update_conversation_summary(conversation_id: str, summary: str) -> None:
+    with get_connection() as connection:
+        connection.execute(
+            "UPDATE conversations SET summary = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (summary, conversation_id),
         )
 
 
@@ -102,7 +128,7 @@ def list_conversations() -> list[dict[str, Any]]:
     with get_connection() as connection:
         rows = connection.execute(
             """
-            SELECT id, mode, title, created_at, updated_at
+            SELECT id, mode, title, summary, created_at, updated_at
             FROM conversations
             ORDER BY updated_at DESC
             LIMIT 50

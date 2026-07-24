@@ -13,15 +13,18 @@ from .database import (
     add_message,
     add_usage_minutes,
     create_conversation,
+    get_conversation_summary,
     get_messages,
     get_today_usage_minutes,
     init_db,
     list_conversations,
+    update_conversation_summary,
 )
 from .model_client import chat
 from .output_guard import check_output
 from .policy_engine import decide_policy
 from .capabilities import list_capabilities
+from .context_memory import build_context_messages, summarize_messages
 
 
 app = FastAPI(title="Dadai", version="0.1.0")
@@ -160,8 +163,16 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
             "message": assistant_text,
         }
 
-    history = get_messages(conversation_id, limit=16) if keep_history else []
-    messages = [{"role": "system", "content": decision.system_prompt}, *history, {"role": "user", "content": payload.message}]
+    history = get_messages(conversation_id, limit=40) if keep_history else []
+    recent_history = history[-8:] if history else []
+    persisted_summary = get_conversation_summary(conversation_id) if keep_history else ""
+    summary_text = summarize_messages(history, existing_summary=persisted_summary, language=payload.language, max_chars=360)
+    messages = build_context_messages(
+        [*recent_history, {"role": "user", "content": payload.message}],
+        decision.system_prompt,
+        summary_text,
+        max_recent_messages=6,
+    )
     if keep_history:
         add_message(conversation_id, "user", payload.message)
 
@@ -180,6 +191,17 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
 
     if keep_history:
         add_message(conversation_id, "assistant", assistant_text)
+        updated_summary = summarize_messages(
+            [
+                *history,
+                {"role": "user", "content": payload.message},
+                {"role": "assistant", "content": assistant_text},
+            ],
+            existing_summary=persisted_summary,
+            language=payload.language,
+            max_chars=360,
+        )
+        update_conversation_summary(conversation_id, updated_summary)
     return {
         "conversation_id": conversation_id,
         "mode": mode,

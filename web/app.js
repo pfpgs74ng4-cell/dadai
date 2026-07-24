@@ -16,14 +16,182 @@ let heartbeatTimer = null;
 const sidebarStorageKey = "dadai.sidebarCollapsed";
 const parentPasswordStorageKey = "dadai.parentPassword";
 
-function addMessage(role, text) {
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function coerceDisplayText(value) {
+  if (value === null || value === undefined) {
+    return "";
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => coerceDisplayText(item)).filter(Boolean).join("\n");
+  }
+  if (typeof value === "object") {
+    if (typeof value.content === "string") {
+      return value.content;
+    }
+    if (typeof value.message === "string") {
+      return value.message;
+    }
+    if (typeof value.text === "string") {
+      return value.text;
+    }
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
+function getMarkedText(value) {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (value && typeof value === "object") {
+    if (typeof value.text === "string") {
+      return value.text;
+    }
+    if (typeof value.raw === "string") {
+      return value.raw;
+    }
+    if (Array.isArray(value.tokens)) {
+      return value.tokens.map((item) => getMarkedText(item)).join("");
+    }
+  }
+  return "";
+}
+
+function renderMarkdown(text) {
+  const safeText = coerceDisplayText(text);
+  if (typeof window.marked === "undefined") {
+    return `<p>${escapeHtml(safeText)}</p>`;
+  }
+  const renderer = new window.marked.Renderer();
+  renderer.code = (tokenOrCode, language) => {
+    const code = typeof tokenOrCode === "string" ? tokenOrCode : getMarkedText(tokenOrCode);
+    const lang = typeof tokenOrCode === "string" ? language : (tokenOrCode?.lang || language || "");
+    const escaped = escapeHtml(code);
+    const langClass = lang ? ` class="lang-${lang}"` : "";
+    const copyButton = `<button class="copy-code" type="button" data-code="${escapeHtml(code)}">复制</button>`;
+    return `<pre class="code-block"${langClass}><div class="code-block-head"><span>${lang || "code"}</span>${copyButton}</div><code>${escaped}</code></pre>`;
+  };
+  renderer.table = (tokenOrHeader, body) => {
+    const header = typeof tokenOrHeader === "string" ? tokenOrHeader : (tokenOrHeader?.header || "");
+    const tableBody = typeof tokenOrHeader === "string" ? body : (tokenOrHeader?.body || body || "");
+    return `<table class="markdown-table"><thead>${header}</thead><tbody>${tableBody}</tbody></table>`;
+  };
+  renderer.blockquote = (quote) => `<blockquote class="markdown-quote">${escapeHtml(getMarkedText(quote))}</blockquote>`;
+  renderer.list = (bodyOrToken, ordered, start) => {
+    const token = bodyOrToken && typeof bodyOrToken === "object" && !Array.isArray(bodyOrToken) ? bodyOrToken : null;
+    const body = token ? token.body || "" : bodyOrToken;
+    const isOrdered = token ? Boolean(token.ordered) : Boolean(ordered);
+    const startValue = token ? token.start || 1 : start;
+    const tag = isOrdered ? "ol" : "ul";
+    const className = isOrdered ? "markdown-ordered-list" : "markdown-unordered-list";
+    return `<${tag} class="${className}"${isOrdered && startValue !== 1 ? ` start="${startValue}"` : ""}>${body}</${tag}>`;
+  };
+  renderer.paragraph = (content) => `<p>${escapeHtml(getMarkedText(content))}</p>`;
+  const html = window.marked.parse(safeText || "", { renderer, breaks: true });
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  container.querySelectorAll("pre code").forEach((block) => {
+    if (!block.className.includes("hljs")) {
+      block.classList.add("hljs");
+    }
+    if (typeof window.hljs !== "undefined") {
+      const languageMatch = block.className.match(/language-([\w-]+)/i);
+      const language = languageMatch ? languageMatch[1] : "plaintext";
+      try {
+        window.hljs.highlightElement(block);
+      } catch {
+        block.classList.add("hljs");
+      }
+      if (language && language !== "plaintext" && !block.className.includes(language)) {
+        block.classList.add(`language-${language}`);
+      }
+    }
+  });
+  return container.innerHTML;
+}
+
+function normalizeMessagePayload(message) {
+  if (!message || typeof message !== "object") {
+    return { role: "assistant", content: "" };
+  }
+  const role = typeof message.role === "string" ? message.role : "assistant";
+  const content = coerceDisplayText(message.content ?? message.message ?? message.text ?? "");
+  return { role, content };
+}
+
+function attachCopyCodeHandlers(container) {
+  container.querySelectorAll(".copy-code").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const code = button.dataset.code || "";
+      try {
+        await navigator.clipboard.writeText(code);
+        const original = button.textContent;
+        button.textContent = "已复制";
+        window.setTimeout(() => {
+          button.textContent = original;
+        }, 1100);
+      } catch {
+        button.textContent = "复制失败";
+      }
+    });
+  });
+}
+
+function addMessage(role, text, options = {}) {
   const article = document.createElement("article");
   article.className = `message ${role}`;
-  const paragraph = document.createElement("p");
-  paragraph.textContent = text;
-  article.appendChild(paragraph);
+  const bubble = document.createElement("div");
+  bubble.className = "message-bubble";
+  const label = document.createElement("div");
+  label.className = "message-label";
+  label.textContent = role === "user" ? "你" : "Dadai";
+  const content = document.createElement("div");
+  content.className = "message-content";
+  if (!options.silent) {
+    content.classList.add("message-content-animated");
+  }
+  const safeText = coerceDisplayText(text);
+  if (role === "user") {
+    content.innerText = safeText;
+  } else {
+    content.innerHTML = renderMarkdown(safeText);
+    attachCopyCodeHandlers(content);
+  }
+  bubble.appendChild(label);
+  bubble.appendChild(content);
+  article.appendChild(bubble);
   messagesEl.appendChild(article);
-  messagesEl.scrollTop = messagesEl.scrollHeight;
+  if (!options.silent) {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+  if (options.animate) {
+    article.classList.add("message-animate-in");
+  }
+  return content;
+}
+
+function focusInput() {
+  input.focus();
+  const value = input.value;
+  input.setSelectionRange(value.length, value.length);
 }
 
 newChat.addEventListener("click", () => {
@@ -154,8 +322,12 @@ async function openConversation(id) {
   if (!response.ok) return;
   conversationId = id;
   messagesEl.innerHTML = "";
-  messages.forEach((message) => addMessage(message.role, message.content));
+  messages.forEach((message, index) => {
+    const payload = normalizeMessagePayload(message);
+    addMessage(payload.role, payload.content, { animate: index >= 0 });
+  });
   renderActiveConversation();
+  messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
 form.addEventListener("submit", async (event) => {
@@ -165,6 +337,7 @@ form.addEventListener("submit", async (event) => {
   input.value = "";
   addMessage("user", text);
   statusEl.textContent = t("thinking");
+  focusInput();
 
   try {
     const response = await fetch("/api/chat", {
@@ -179,11 +352,31 @@ form.addEventListener("submit", async (event) => {
       throw new Error(data.detail || "请求失败");
     }
     conversationId = data.conversation_id;
-    addMessage("assistant", data.message);
+    const assistantMessage = addMessage("assistant", "", { silent: true });
     statusEl.textContent = data.limited ? t("limit_reached") : data.guarded ? t("guarded") : t("local_first");
-    loadConversations().catch(() => {});
+    const messageText = data.message || "";
+    const chunks = messageText.split(/(\n+)/);
+    let index = 0;
+    let streamedText = "";
+    const typeText = () => {
+      if (index >= chunks.length) {
+        assistantMessage.innerHTML = renderMarkdown(messageText);
+        attachCopyCodeHandlers(assistantMessage);
+        focusInput();
+        loadConversations().catch(() => {});
+        return;
+      }
+      const chunk = chunks[index];
+      index += 1;
+      streamedText += chunk;
+      assistantMessage.innerText = streamedText;
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      window.setTimeout(typeText, chunk.length > 0 && !/\s/.test(chunk) ? 24 : 18);
+    };
+    typeText();
   } catch (error) {
     addMessage("assistant", t("connection_error", { message: error.message }));
+    focusInput();
     statusEl.textContent = t("needs_check");
   }
 });

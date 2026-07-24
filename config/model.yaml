@@ -1,8 +1,9 @@
 active_provider: public_api
 
 defaults:
-  temperature: 0.4
+  temperature: 0.6
   timeout_seconds: 120
+  max_tokens: 420
 
 providers:
   public_api:
