@@ -59,6 +59,8 @@ def init_db() -> None:
                 conversation_id TEXT PRIMARY KEY,
                 mode TEXT NOT NULL DEFAULT 'math',
                 current_goal TEXT NOT NULL DEFAULT '',
+                pending_step TEXT NOT NULL DEFAULT '',
+                completed_steps TEXT NOT NULL DEFAULT '[]',
                 hint_level INTEGER NOT NULL DEFAULT 1,
                 failed_attempts INTEGER NOT NULL DEFAULT 0,
                 successful_attempts INTEGER NOT NULL DEFAULT 0,
@@ -69,6 +71,8 @@ def init_db() -> None:
             )
             """
         )
+        ensure_column(connection, "learning_states", "pending_step", "TEXT NOT NULL DEFAULT ''")
+        ensure_column(connection, "learning_states", "completed_steps", "TEXT NOT NULL DEFAULT '[]'")
 
 
 def ensure_column(connection: sqlite3.Connection, table_name: str, column_name: str, definition: str) -> None:
@@ -171,7 +175,7 @@ def get_messages(conversation_id: str, limit: int = 30) -> list[dict[str, str]]:
 def get_learning_state(conversation_id: str) -> dict[str, Any] | None:
     with get_connection() as connection:
         row = connection.execute(
-            "SELECT conversation_id, mode, current_goal, hint_level, failed_attempts, successful_attempts, last_assessment, error_type, status, updated_at FROM learning_states WHERE conversation_id = ?",
+            "SELECT conversation_id, mode, current_goal, pending_step, completed_steps, hint_level, failed_attempts, successful_attempts, last_assessment, error_type, status, updated_at FROM learning_states WHERE conversation_id = ?",
             (conversation_id,),
         ).fetchone()
     return dict(row) if row else None
@@ -180,11 +184,13 @@ def get_learning_state(conversation_id: str) -> dict[str, Any] | None:
 def save_learning_state(state: dict[str, Any]) -> None:
     with get_connection() as connection:
         connection.execute(
-            "INSERT OR REPLACE INTO learning_states (conversation_id, mode, current_goal, hint_level, failed_attempts, successful_attempts, last_assessment, error_type, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+            "INSERT OR REPLACE INTO learning_states (conversation_id, mode, current_goal, pending_step, completed_steps, hint_level, failed_attempts, successful_attempts, last_assessment, error_type, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
             (
                 state["conversation_id"],
                 state.get("mode", "math"),
                 state.get("current_goal", ""),
+                state.get("pending_step", ""),
+                state.get("completed_steps", "[]"),
                 max(1, min(4, int(state.get("hint_level", 1)))),
                 int(state.get("failed_attempts", 0)),
                 int(state.get("successful_attempts", 0)),
@@ -201,6 +207,8 @@ def reset_learning_state(conversation_id: str) -> None:
             "conversation_id": conversation_id,
             "mode": "math",
             "current_goal": "",
+            "pending_step": "",
+            "completed_steps": "[]",
             "hint_level": 1,
             "failed_attempts": 0,
             "successful_attempts": 0,

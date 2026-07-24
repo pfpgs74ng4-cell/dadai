@@ -11,15 +11,12 @@ const passwordDialog = document.querySelector("#passwordDialog");
 const passwordForm = document.querySelector("#passwordForm");
 const passwordPromptInput = document.querySelector("#passwordPromptInput");
 const cancelPassword = document.querySelector("#cancelPassword");
-const mathActions = document.querySelector("#mathActions");
-const moreHelpButton = document.querySelector("#moreHelpButton");
-const fullExplanationButton = document.querySelector("#fullExplanationButton");
-const modeSelect = document.querySelector("#modeSelect");
 let conversationId = null;
 let currentMode = "study";
 let heartbeatTimer = null;
 const sidebarStorageKey = "dadai.sidebarCollapsed";
 const parentPasswordStorageKey = "dadai.parentPassword";
+const mathPromptPattern = /(\d+\s*[+\-*/xX×÷=]\s*\d+|怎么算|计算|解方程|分数|乘法|除法|加法|减法|几何|面积|周长|方程|口算|数学题)/;
 
 function escapeHtml(text) {
   return String(text)
@@ -80,6 +77,161 @@ function getMarkedText(value) {
   return "";
 }
 
+function normalizeMathExpression(expression) {
+  return expression
+    .replace(/\\times/g, "×")
+    .replace(/\\cdot/g, "·")
+    .replace(/\\div/g, "÷")
+    .replace(/\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, "$1/$2")
+    .replace(/\\left/g, "")
+    .replace(/\\right/g, "")
+    .replace(/\\,/g, " ")
+    .replace(/\\!/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function looksLikeMathLine(text) {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return false;
+  }
+  const normalized = normalizeMathExpression(trimmed);
+  if (!isMostlyPureMathLine(normalized)) {
+    return false;
+  }
+  if (!hasBalancedMathDelimiters(normalized)) {
+    return false;
+  }
+  const hasOperator = /[=+\-×÷*/()]/.test(normalized);
+  const numberCount = (normalized.match(/\d+/g) || []).length;
+  const mathWords = /(分配律|等于|乘以|除以|加上|减去|平方|立方|方程|结果|答案)/.test(normalized);
+  if (mathWords && /\d/.test(normalized)) {
+    return true;
+  }
+  if (hasOperator && numberCount >= 2) {
+    return true;
+  }
+  return /^[()\d\s=+\-×÷*/.]+$/.test(normalized) && numberCount >= 1;
+}
+
+function isMostlyPureMathLine(text) {
+  const cleaned = text
+    .replace(/(分配律|等于|乘以|除以|加上|减去|平方|立方|方程|结果|答案|先算|再算|接下来算)/g, "")
+    .replace(/[\d\s=+\-×÷*/().,:：]/g, "")
+    .trim();
+  return cleaned.length === 0;
+}
+
+function hasBalancedMathDelimiters(text) {
+  const pairs = {
+    "(": ")",
+    "（": "）",
+    "[": "]",
+    "【": "】",
+  };
+  const closers = new Set(Object.values(pairs));
+  const stack = [];
+  for (const char of text) {
+    if (pairs[char]) {
+      stack.push(pairs[char]);
+      continue;
+    }
+    if (closers.has(char)) {
+      if (!stack.length || stack.pop() !== char) {
+        return false;
+      }
+    }
+  }
+  return stack.length === 0;
+}
+
+function wrapPlainMathLines(text) {
+  return text
+    .split("\n")
+    .map((line) => {
+      if (!looksLikeMathLine(line)) {
+        return line;
+      }
+      const expression = escapeHtml(normalizeMathExpression(line));
+      return `<div class="math-block">${expression}</div>`;
+    })
+    .join("\n");
+}
+
+function splitTextAndEquationLine(text) {
+  return text.replace(
+    /^([^\n]*?[：:])\s*((?:\d+[\d\s()]*)\s*[+\-×÷*/=]\s*(?:[\d\s()]+(?:\s*[+\-×÷*/=]\s*[\d\s()]+)*))([。．.]?)$/gm,
+    (_, prefix, expression, suffix) => `${prefix}\n<div class="math-block">${escapeHtml(normalizeMathExpression(expression))}</div>${suffix ? `\n${suffix}` : ""}`
+  );
+}
+
+function wrapInlineMathExpressions(text) {
+  return text.replace(
+    /(^|[^\w>])((?:\d+[\d\s()]*)\s*[+\-×÷*/=]\s*(?:[\d\s()]+(?:\s*[+\-×÷*/=]\s*[\d\s()]+)*))(?![^<]*>)/g,
+    (match, prefix, expression) => {
+      const normalized = normalizeMathExpression(expression);
+      return `${prefix}<span class="math-inline">${escapeHtml(normalized)}</span>`;
+    }
+  );
+}
+
+function hydrateMathMarkup(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (!node || !node.nodeValue) {
+      continue;
+    }
+    if (node.parentElement && node.parentElement.closest("pre, code")) {
+      continue;
+    }
+    if (node.nodeValue.includes("<span class=\"math-inline\">") || node.nodeValue.includes("<div class=\"math-block\">")) {
+      textNodes.push(node);
+    }
+  }
+
+  for (const textNode of textNodes) {
+    const fragment = document.createDocumentFragment();
+    const text = textNode.nodeValue || "";
+    const pattern = /(<span class="math-inline">.*?<\/span>|<div class="math-block">.*?<\/div>)/g;
+    let lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+      const token = match[1];
+      const isBlock = token.startsWith("<div class=\"math-block\">");
+      const element = document.createElement(isBlock ? "div" : "span");
+      element.className = isBlock ? "math-block" : "math-inline";
+      element.textContent = token
+        .replace(/^<div class="math-block">/, "")
+        .replace(/^<span class="math-inline">/, "")
+        .replace(/<\/div>$/, "")
+        .replace(/<\/span>$/, "");
+      fragment.appendChild(element);
+      lastIndex = match.index + token.length;
+    }
+    if (lastIndex < text.length) {
+      fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+    textNode.parentNode.replaceChild(fragment, textNode);
+  }
+}
+
+function replaceMathDelimiters(text) {
+  const withExplicitMath = text
+    .replace(/\\\[([\s\S]*?)\\\]/g, (_, expression) => `\n<div class="math-block">${escapeHtml(normalizeMathExpression(expression))}</div>\n`)
+    .replace(/\\\(([\s\S]*?)\\\)/g, (_, expression) => `<span class="math-inline">${escapeHtml(normalizeMathExpression(expression))}</span>`)
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_, expression) => `\n<div class="math-block">${escapeHtml(normalizeMathExpression(expression))}</div>\n`)
+    .replace(/\$([^$\n]+)\$/g, (_, expression) => `<span class="math-inline">${escapeHtml(normalizeMathExpression(expression))}</span>`);
+  const withSplitEquations = splitTextAndEquationLine(withExplicitMath);
+  const withMathBlocks = wrapPlainMathLines(withSplitEquations);
+  return wrapInlineMathExpressions(withMathBlocks);
+}
+
 function renderMarkdown(text) {
   const safeText = coerceDisplayText(text);
   if (typeof window.marked === "undefined") {
@@ -110,9 +262,11 @@ function renderMarkdown(text) {
     return `<${tag} class="${className}"${isOrdered && startValue !== 1 ? ` start="${startValue}"` : ""}>${body}</${tag}>`;
   };
   renderer.paragraph = (content) => `<p>${escapeHtml(getMarkedText(content))}</p>`;
-  const html = window.marked.parse(safeText || "", { renderer, breaks: true });
+  const preparedText = replaceMathDelimiters(safeText || "");
+  const html = window.marked.parse(preparedText, { renderer, breaks: true });
   const container = document.createElement("div");
   container.innerHTML = html;
+  hydrateMathMarkup(container);
   container.querySelectorAll("pre code").forEach((block) => {
     if (!block.className.includes("hljs")) {
       block.classList.add("hljs");
@@ -173,8 +327,11 @@ function addMessage(role, text, options = {}) {
   if (!options.silent) {
     content.classList.add("message-content-animated");
   }
+  if (options.thinking) {
+    content.classList.add("message-content-thinking");
+  }
   const safeText = coerceDisplayText(text);
-  if (role === "user") {
+  if (role === "user" || options.plainText) {
     content.innerText = safeText;
   } else {
     content.innerHTML = renderMarkdown(safeText);
@@ -190,16 +347,14 @@ function addMessage(role, text, options = {}) {
   if (options.animate) {
     article.classList.add("message-animate-in");
   }
-  renderMathActions();
   return content;
 }
 
-function renderMathActions() {
+function inferModeFromInput(text) {
   if (currentMode === "math") {
-    mathActions.classList.remove("hidden");
-  } else {
-    mathActions.classList.add("hidden");
+    return "math";
   }
+  return mathPromptPattern.test(text) ? "math" : "study";
 }
 
 function focusInput() {
@@ -211,58 +366,13 @@ function focusInput() {
 newChat.addEventListener("click", () => {
   conversationId = null;
   currentMode = "study";
-  modeSelect.value = currentMode;
   messagesEl.innerHTML = "";
   addMessage("assistant", t("new_chat_welcome"));
   renderActiveConversation();
 });
 
-moreHelpButton.addEventListener("click", () => {
-  sendActionMessage("more_help");
-});
-
-fullExplanationButton.addEventListener("click", () => {
-  sendActionMessage("full_explanation");
-});
-
 function setMode(mode) {
   currentMode = mode;
-  modeSelect.value = mode;
-  renderMathActions();
-}
-
-function sendActionMessage(action) {
-  if (!conversationId) {
-    return;
-  }
-  moreHelpButton.disabled = true;
-  fullExplanationButton.disabled = true;
-  fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: action === "more_help" ? "我需要更多提示" : "请完整讲解",
-      mode: "math",
-      conversation_id: conversationId,
-      action,
-      language: navigator.language || "zh-CN",
-    }),
-  })
-    .then((response) => response.json())
-    .then((data) => {
-      if (!data || !data.message) {
-        throw new Error("请求失败");
-      }
-      addMessage("assistant", data.message);
-      conversationId = data.conversation_id;
-    })
-    .catch((error) => {
-      addMessage("assistant", t("connection_error", { message: error.message }));
-    })
-    .finally(() => {
-      moreHelpButton.disabled = false;
-      fullExplanationButton.disabled = false;
-    });
 }
 
 function setSidebarCollapsed(collapsed) {
@@ -278,11 +388,6 @@ sidebarToggle.addEventListener("click", () => {
 });
 
 setSidebarCollapsed(localStorage.getItem(sidebarStorageKey) === "true");
-
-modeSelect.addEventListener("change", (event) => {
-  currentMode = event.target.value;
-  renderMathActions();
-});
 
 input.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
@@ -392,7 +497,6 @@ async function openConversation(id, mode = "study") {
   if (!response.ok) return;
   conversationId = id;
   currentMode = mode;
-  modeSelect.value = currentMode;
   messagesEl.innerHTML = "";
   messages.forEach((message, index) => {
     const payload = normalizeMessagePayload(message);
@@ -407,9 +511,12 @@ form.addEventListener("submit", async (event) => {
   const text = input.value.trim();
   if (!text) return;
   input.value = "";
+  const requestMode = inferModeFromInput(text);
+  currentMode = requestMode;
   addMessage("user", text);
   statusEl.textContent = t("thinking");
   focusInput();
+  const assistantMessage = addMessage("assistant", t("thinking_reply"), { silent: true, plainText: true, thinking: true });
 
   try {
     const response = await fetch("/api/chat", {
@@ -417,19 +524,20 @@ form.addEventListener("submit", async (event) => {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ message: text, mode: currentMode, conversation_id: conversationId, language: navigator.language || "zh-CN" }),
+      body: JSON.stringify({ message: text, mode: requestMode, conversation_id: conversationId, language: navigator.language || "zh-CN" }),
     });
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.detail || "请求失败");
     }
     conversationId = data.conversation_id;
-    const assistantMessage = addMessage("assistant", "", { silent: true });
+    currentMode = data.learning_state ? "math" : requestMode;
     statusEl.textContent = data.limited ? t("limit_reached") : data.guarded ? t("guarded") : t("local_first");
     const messageText = data.message || "";
     const chunks = messageText.split(/(\n+)/);
     let index = 0;
     let streamedText = "";
+    assistantMessage.classList.remove("message-content-thinking");
     const typeText = () => {
       if (index >= chunks.length) {
         assistantMessage.innerHTML = renderMarkdown(messageText);
@@ -447,7 +555,8 @@ form.addEventListener("submit", async (event) => {
     };
     typeText();
   } catch (error) {
-    addMessage("assistant", t("connection_error", { message: error.message }));
+    assistantMessage.classList.remove("message-content-thinking");
+    assistantMessage.innerHTML = renderMarkdown(t("connection_error", { message: error.message }));
     focusInput();
     statusEl.textContent = t("needs_check");
   }

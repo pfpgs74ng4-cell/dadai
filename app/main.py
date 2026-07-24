@@ -27,6 +27,8 @@ from .output_guard import check_output
 from .policy_engine import decide_policy
 from .learning_state import (
     assess_child_input,
+    extract_math_problem,
+    extract_pending_step,
     learning_state_to_dict,
     load_learning_state,
     reset_learning_state,
@@ -162,9 +164,19 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
     if mode == "math":
         learning_state = load_learning_state(conversation_id, mode="math")
         assessment = await assess_child_input(payload.message, payload.action, payload.language)
+        current_goal = learning_state.current_goal
+        extracted_problem = extract_math_problem(payload.message)
+        if extracted_problem:
+            current_goal = extracted_problem
         if payload.action == "reset_hint":
             learning_state = reset_learning_state(conversation_id)
-        updated_state = update_learning_state(learning_state, assessment["assessment"], action=payload.action)
+        updated_state = update_learning_state(
+            learning_state,
+            assessment["assessment"],
+            action=payload.action,
+            current_goal=current_goal,
+            child_message=payload.message,
+        )
         save_learning_state(updated_state)
         logger.info(
             "Learning state updated: conversation=%s assessment=%s action=%s hint=%s->%s",
@@ -213,13 +225,25 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Model backend unavailable: {exc}") from exc
 
-    guard = check_output(mode, decision.intent.name, assistant_text, payload.language, hint_level=(learning_state.hint_level if learning_state else None))
+    guard = check_output(
+        mode,
+        decision.intent.name,
+        assistant_text,
+        payload.language,
+        hint_level=(learning_state.hint_level if learning_state else None),
+        source_text=(learning_state.current_goal if learning_state and learning_state.current_goal else payload.message),
+        completed_steps=(learning_state.completed_steps if learning_state else None),
+    )
     if not guard.allowed:
         assistant_text = guard.replacement or localize(
             "我需要换一种方式帮助你。你先告诉我你已经想到哪一步了？",
             "I should help in a different way. Tell me what step you have reached so far.",
             payload.language,
         )
+
+    if learning_state is not None:
+        learning_state.pending_step = extract_pending_step(assistant_text)
+        save_learning_state(learning_state)
 
     if keep_history:
         add_message(conversation_id, "assistant", assistant_text)

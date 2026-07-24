@@ -9,6 +9,8 @@ from .intent_classifier import Intent, classify_intent
 if TYPE_CHECKING:
     from .learning_state import LearningState
 
+from .learning_state import infer_math_focus
+
 
 @dataclass(frozen=True)
 class PolicyDecision:
@@ -80,18 +82,26 @@ def decide_policy(child_input: str, mode: str, language: str = "zh-CN", learning
 
 
 def build_learning_state_prompt(state: LearningState, language: str) -> str:
+    completed_steps = state.completed_steps or []
+    completed_text = "；".join(completed_steps[-4:]) if completed_steps else localize("无", "none", language)
+    next_focus = infer_math_focus(state) or localize("优先沿着当前原题继续推进。", "Keep advancing the current problem.", language)
     status_text = localize(
-        f"当前学习状态：\n- 模式：数学辅导\n- 当前提示等级：{state.hint_level}/4\n- 连续失败次数：{state.failed_attempts}\n- 上次评估：{state.last_assessment}\n- 上次错误类型：{state.error_type}",
-        f"Current learning state:\n- Mode: math tutoring\n- Hint level: {state.hint_level}/4\n- Consecutive failed attempts: {state.failed_attempts}\n- Last assessment: {state.last_assessment}\n- Error type: {state.error_type}",
+        f"当前学习状态：\n- 模式：数学辅导\n- 当前原题：{state.current_goal or '未记录'}\n- 当前待答小步骤：{state.pending_step or '未记录'}\n- 已完成步骤：{completed_text}\n- 下一步焦点：{next_focus}\n- 当前提示等级：{state.hint_level}/4\n- 连续失败次数：{state.failed_attempts}\n- 上次评估：{state.last_assessment}\n- 上次错误类型：{state.error_type}",
+        f"Current learning state:\n- Mode: math tutoring\n- Active problem: {state.current_goal or 'not recorded'}\n- Pending sub-step: {state.pending_step or 'not recorded'}\n- Completed steps: {completed_text}\n- Next focus: {next_focus}\n- Hint level: {state.hint_level}/4\n- Consecutive failed attempts: {state.failed_attempts}\n- Last assessment: {state.last_assessment}\n- Error type: {state.error_type}",
         language,
     )
     level_instruction = get_math_level_instruction(state.hint_level, language)
+    coaching_rules = localize(
+        "额外要求：\n- 始终围绕当前原题推进，不要突然换成无关的小题。\n- 如果孩子刚刚已经答对某个中间结果，不要重复问同一个小题；要承认这一步已完成，并推进到下一步。\n- 只有在孩子明显不会某个基础点时，才临时退回一个更小的练习；退回后要明确把它接回原题。\n- 如果孩子要求换成中文或英文，后续保持那个语言继续回答。\n- 只要你用了“拆分”“分配律”“改写成”这类说法，就必须立刻把完整等式写出来，不能只问‘这样拆分有道理吗’而不展示等式。\n- 如果是 A × (B - C) 或 (A - B) × C，必须显式写成 A×B - A×C 这类等式，不要直接跳成 A × (-C) 让孩子误以为是在学负数。\n- 如果孩子说你错了，或者看不懂你怎么拆分，下一句必须直接写出完整等式，并指出上一句哪里不清楚或哪里错了。",
+        "Extra requirements:\n- Always keep advancing the active problem instead of switching to an unrelated mini-problem.\n- If the child has already answered an intermediate result correctly, do not ask the same sub-question again; acknowledge it and move to the next step.\n- Only step back to a smaller prerequisite exercise when the child is clearly stuck on a basic fact, and explicitly connect it back to the original problem afterward.\n- If the child asks to switch to Chinese or English, keep using that language afterward.\n- Whenever you use words like decompose, distribute, or rewrite, you must immediately write the full equality. Do not ask whether the split makes sense without showing the equation.\n- For A × (B - C) or (A - B) × C, you must explicitly write an equality like A×B - A×C. Do not jump to A × (-C), which makes the child think this is about negative numbers.\n- If the child says you are wrong or cannot see the split, your next reply must write the full equality directly and explain what was unclear or incorrect in the previous step.",
+        language,
+    )
     reminder = localize(
         "不要提到提示等级或内部状态。回答要自然，像一个耐心的学习伙伴。",
         "Do not mention hint levels or internal state. Reply naturally, like a patient learning partner.",
         language,
     )
-    return "\n\n".join([status_text, level_instruction, reminder])
+    return "\n\n".join([status_text, level_instruction, coaching_rules, reminder])
 
 
 def get_math_level_instruction(level: int, language: str) -> str:

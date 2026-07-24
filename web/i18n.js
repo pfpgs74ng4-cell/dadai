@@ -46,6 +46,7 @@ const MESSAGES = {
     password_on_action: "进入家长规则时需要家长密码",
     password_invalid: "家长密码不正确",
     no_history: "还没有历史对话",
+    thinking_reply: "让我想想...",
   },
   en: {
     new_chat: "New chat",
@@ -92,6 +93,7 @@ const MESSAGES = {
     password_on_action: "Parent password is required to open Parent rules",
     password_invalid: "Invalid parent password",
     no_history: "No chat history yet",
+    thinking_reply: "Let me think...",
   },
 };
 
