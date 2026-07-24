@@ -221,13 +221,32 @@ function hydrateMathMarkup(root) {
   }
 }
 
+function replaceUnclosedMathDelimiters(text) {
+  const withBlockFallback = text.replace(/\\\[\s*([^\n]*)(?=\n|$)/g, (_, expression) => {
+    const normalized = normalizeMathExpression(expression || "");
+    if (!normalized) {
+      return "";
+    }
+    return `\n<div class="math-block">${escapeHtml(normalized)}</div>\n`;
+  });
+  const withInlineFallback = withBlockFallback.replace(/\\\(([^\n]*)$/gm, (_, expression) => {
+    const normalized = normalizeMathExpression(expression || "");
+    if (!normalized) {
+      return "";
+    }
+    return `<span class="math-inline">${escapeHtml(normalized)}</span>`;
+  });
+  return withInlineFallback.replace(/\\\]|\\\)/g, "");
+}
+
 function replaceMathDelimiters(text) {
   const withExplicitMath = text
     .replace(/\\\[([\s\S]*?)\\\]/g, (_, expression) => `\n<div class="math-block">${escapeHtml(normalizeMathExpression(expression))}</div>\n`)
     .replace(/\\\(([\s\S]*?)\\\)/g, (_, expression) => `<span class="math-inline">${escapeHtml(normalizeMathExpression(expression))}</span>`)
     .replace(/\$\$([\s\S]*?)\$\$/g, (_, expression) => `\n<div class="math-block">${escapeHtml(normalizeMathExpression(expression))}</div>\n`)
     .replace(/\$([^$\n]+)\$/g, (_, expression) => `<span class="math-inline">${escapeHtml(normalizeMathExpression(expression))}</span>`);
-  const withSplitEquations = splitTextAndEquationLine(withExplicitMath);
+  const withFallbackMath = replaceUnclosedMathDelimiters(withExplicitMath);
+  const withSplitEquations = splitTextAndEquationLine(withFallbackMath);
   const withMathBlocks = wrapPlainMathLines(withSplitEquations);
   return wrapInlineMathExpressions(withMathBlocks);
 }
