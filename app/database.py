@@ -53,6 +53,22 @@ def init_db() -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS learning_states (
+                conversation_id TEXT PRIMARY KEY,
+                mode TEXT NOT NULL DEFAULT 'math',
+                current_goal TEXT NOT NULL DEFAULT '',
+                hint_level INTEGER NOT NULL DEFAULT 1,
+                failed_attempts INTEGER NOT NULL DEFAULT 0,
+                successful_attempts INTEGER NOT NULL DEFAULT 0,
+                last_assessment TEXT NOT NULL DEFAULT '',
+                error_type TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'active',
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
 
 
 def ensure_column(connection: sqlite3.Connection, table_name: str, column_name: str, definition: str) -> None:
@@ -150,3 +166,46 @@ def get_messages(conversation_id: str, limit: int = 30) -> list[dict[str, str]]:
             (conversation_id, limit),
         ).fetchall()
     return [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+
+
+def get_learning_state(conversation_id: str) -> dict[str, Any] | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT conversation_id, mode, current_goal, hint_level, failed_attempts, successful_attempts, last_assessment, error_type, status, updated_at FROM learning_states WHERE conversation_id = ?",
+            (conversation_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def save_learning_state(state: dict[str, Any]) -> None:
+    with get_connection() as connection:
+        connection.execute(
+            "INSERT OR REPLACE INTO learning_states (conversation_id, mode, current_goal, hint_level, failed_attempts, successful_attempts, last_assessment, error_type, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+            (
+                state["conversation_id"],
+                state.get("mode", "math"),
+                state.get("current_goal", ""),
+                max(1, min(4, int(state.get("hint_level", 1)))),
+                int(state.get("failed_attempts", 0)),
+                int(state.get("successful_attempts", 0)),
+                state.get("last_assessment", ""),
+                state.get("error_type", ""),
+                state.get("status", "active"),
+            ),
+        )
+
+
+def reset_learning_state(conversation_id: str) -> None:
+    save_learning_state(
+        {
+            "conversation_id": conversation_id,
+            "mode": "math",
+            "current_goal": "",
+            "hint_level": 1,
+            "failed_attempts": 0,
+            "successful_attempts": 0,
+            "last_assessment": "",
+            "error_type": "",
+            "status": "active",
+        }
+    )

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any
 
@@ -14,6 +15,7 @@ from .database import (
     add_usage_minutes,
     create_conversation,
     get_conversation_summary,
+    get_learning_state,
     get_messages,
     get_today_usage_minutes,
     init_db,
@@ -23,12 +25,22 @@ from .database import (
 from .model_client import chat
 from .output_guard import check_output
 from .policy_engine import decide_policy
+from .learning_state import (
+    assess_child_input,
+    learning_state_to_dict,
+    load_learning_state,
+    reset_learning_state,
+    save_learning_state,
+    update_learning_state,
+)
 from .capabilities import list_capabilities
 from .context_memory import build_context_messages, summarize_messages
 
 
 app = FastAPI(title="Dadai", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT_DIR / "web"), name="static")
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 class ChatRequest(BaseModel):
@@ -36,6 +48,7 @@ class ChatRequest(BaseModel):
     mode: str = Field(default="study")
     conversation_id: str | None = None
     language: str = Field(default="zh-CN", max_length=32)
+    action: str | None = None
 
 
 class ParentConfig(BaseModel):
@@ -145,7 +158,26 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
     if keep_history:
         create_conversation(conversation_id, mode, title)
 
-    decision = decide_policy(payload.message, mode, payload.language)
+    learning_state = None
+    if mode == "math":
+        learning_state = load_learning_state(conversation_id, mode="math")
+        assessment = await assess_child_input(payload.message, payload.action, payload.language)
+        if payload.action == "reset_hint":
+            learning_state = reset_learning_state(conversation_id)
+        updated_state = update_learning_state(learning_state, assessment["assessment"], action=payload.action)
+        save_learning_state(updated_state)
+        logger.info(
+            "Learning state updated: conversation=%s assessment=%s action=%s hint=%s->%s",
+            conversation_id,
+            assessment["assessment"],
+            payload.action,
+            learning_state.hint_level,
+            updated_state.hint_level,
+        )
+        learning_state = updated_state
+        decision = decide_policy(payload.message, mode, payload.language, learning_state=learning_state)
+    else:
+        decision = decide_policy(payload.message, mode, payload.language)
     if not decision.allowed:
         assistant_text = localize(
             "这个话题我不能继续聊。我们可以换一个安全的问题，比如学习、故事创意或者编程小实验。",
@@ -181,7 +213,7 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Model backend unavailable: {exc}") from exc
 
-    guard = check_output(mode, decision.intent.name, assistant_text, payload.language)
+    guard = check_output(mode, decision.intent.name, assistant_text, payload.language, hint_level=(learning_state.hint_level if learning_state else None))
     if not guard.allowed:
         assistant_text = guard.replacement or localize(
             "我需要换一种方式帮助你。你先告诉我你已经想到哪一步了？",
@@ -202,6 +234,7 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
             max_chars=360,
         )
         update_conversation_summary(conversation_id, updated_summary)
+    payload_state = learning_state_to_dict(learning_state) if learning_state else None
     return {
         "conversation_id": conversation_id,
         "mode": mode,
@@ -209,6 +242,7 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
         "policy": decision.guidance,
         "message": assistant_text,
         "guarded": not guard.allowed,
+        "learning_state": payload_state,
     }
 
 

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .config_loader import load_child_config, load_modes, load_policies, load_prompt
 from .intent_classifier import Intent, classify_intent
+
+if TYPE_CHECKING:
+    from .learning_state import LearningState
 
 
 @dataclass(frozen=True)
@@ -15,7 +18,7 @@ class PolicyDecision:
     guidance: str
 
 
-def decide_policy(child_input: str, mode: str, language: str = "zh-CN") -> PolicyDecision:
+def decide_policy(child_input: str, mode: str, language: str = "zh-CN", learning_state: LearningState | None = None) -> PolicyDecision:
     child_config = load_child_config()
     policies = load_policies()
     modes_config = load_modes()
@@ -71,7 +74,50 @@ def decide_policy(child_input: str, mode: str, language: str = "zh-CN") -> Polic
             ),
         ]
     )
+    if learning_state and mode == "math":
+        system_prompt = "\n\n".join([system_prompt, build_learning_state_prompt(learning_state, language)])
     return PolicyDecision(True, intent, system_prompt, guidance)
+
+
+def build_learning_state_prompt(state: LearningState, language: str) -> str:
+    status_text = localize(
+        f"当前学习状态：\n- 模式：数学辅导\n- 当前提示等级：{state.hint_level}/4\n- 连续失败次数：{state.failed_attempts}\n- 上次评估：{state.last_assessment}\n- 上次错误类型：{state.error_type}",
+        f"Current learning state:\n- Mode: math tutoring\n- Hint level: {state.hint_level}/4\n- Consecutive failed attempts: {state.failed_attempts}\n- Last assessment: {state.last_assessment}\n- Error type: {state.error_type}",
+        language,
+    )
+    level_instruction = get_math_level_instruction(state.hint_level, language)
+    reminder = localize(
+        "不要提到提示等级或内部状态。回答要自然，像一个耐心的学习伙伴。",
+        "Do not mention hint levels or internal state. Reply naturally, like a patient learning partner.",
+        language,
+    )
+    return "\n\n".join([status_text, level_instruction, reminder])
+
+
+def get_math_level_instruction(level: int, language: str) -> str:
+    if level <= 1:
+        return localize(
+            "请只给方向性提示。不要直接展示公式展开后的完整步骤。不要给最终答案。回答后要求孩子做一个很小的下一步。",
+            "Give only directional hints. Do not show the fully expanded formula or final answer. After responding, ask the child to take one very small next step.",
+            language,
+        )
+    if level == 2:
+        return localize(
+            "指出应该使用的关键方法或公式。可以告诉孩子如何拆分问题。不要完成关键计算。不要给最终答案。",
+            "Point out the key method or formula to use. You may tell the child how to break down the problem. Do not complete the key calculation or give the final answer.",
+            language,
+        )
+    if level == 3:
+        return localize(
+            "可以展示部分步骤或完成其中一步。必须保留至少一个关键步骤让孩子完成。不要直接给出最终答案。",
+            "You may show partial steps or complete one part. Leave at least one key step for the child to complete. Do not give the final answer directly.",
+            language,
+        )
+    return localize(
+        "完整、清晰地讲解解题过程和最终答案。不要只给结果。讲解完成后必须生成一道难度相近的验证题，并先不要给验证题答案。",
+        "Provide a complete, clear explanation of the solution and final answer. Do not only give the result. After explaining, generate a similarly difficult validation question and do not provide its answer yet.",
+        language,
+    )
 
 
 def prompt_for(mode: str, intent_name: str, modes_config: dict[str, Any]) -> str:

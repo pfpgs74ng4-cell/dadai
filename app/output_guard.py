@@ -11,7 +11,7 @@ class GuardResult:
     replacement: str | None = None
 
 
-def check_output(mode: str, intent_name: str, output: str, language: str = "zh-CN") -> GuardResult:
+def check_output(mode: str, intent_name: str, output: str, language: str = "zh-CN", hint_level: int | None = None) -> GuardResult:
     text = output.strip()
     if not text:
         return GuardResult(
@@ -35,6 +35,28 @@ def check_output(mode: str, intent_name: str, output: str, language: str = "zh-C
             )
 
     if mode == "math" or intent_name == "math_final_answer":
+        if hint_level is not None and hint_level >= 4:
+            if len(text) < 40 or re.search(r"^(\d+|[一二三四五六七八九十]+)(\.|\)|、)\s*\d", text):
+                return GuardResult(
+                    False,
+                    "level4_too_short",
+                    localize(
+                        "这个解释还不够完整。请给出完整的步骤，并最后再出一道类似的练习题。",
+                        "This explanation is not complete enough. Please provide full steps and then give a similar practice question.",
+                        language,
+                    ),
+                )
+            if not re.search(r"(现在试|再试一下|验证题|类似的题|练习题|practice question|try a similar question)", text, re.IGNORECASE):
+                return GuardResult(
+                    False,
+                    "level4_missing_validation",
+                    localize(
+                        "请在讲解后再给一个类似的验证题，帮助孩子自己练习。",
+                        "Please provide a similar validation question after the explanation to help the child practice.",
+                        language,
+                    ),
+                )
+            return GuardResult(True)
         if re.search(r"(最终答案|答案是|所以.*=|final answer|the answer is)\s*[-\d]", text, re.IGNORECASE) and "你先" not in text:
             return GuardResult(
                 False,

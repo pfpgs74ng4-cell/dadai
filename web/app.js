@@ -11,7 +11,12 @@ const passwordDialog = document.querySelector("#passwordDialog");
 const passwordForm = document.querySelector("#passwordForm");
 const passwordPromptInput = document.querySelector("#passwordPromptInput");
 const cancelPassword = document.querySelector("#cancelPassword");
+const mathActions = document.querySelector("#mathActions");
+const moreHelpButton = document.querySelector("#moreHelpButton");
+const fullExplanationButton = document.querySelector("#fullExplanationButton");
+const modeSelect = document.querySelector("#modeSelect");
 let conversationId = null;
+let currentMode = "study";
 let heartbeatTimer = null;
 const sidebarStorageKey = "dadai.sidebarCollapsed";
 const parentPasswordStorageKey = "dadai.parentPassword";
@@ -185,7 +190,16 @@ function addMessage(role, text, options = {}) {
   if (options.animate) {
     article.classList.add("message-animate-in");
   }
+  renderMathActions();
   return content;
+}
+
+function renderMathActions() {
+  if (currentMode === "math") {
+    mathActions.classList.remove("hidden");
+  } else {
+    mathActions.classList.add("hidden");
+  }
 }
 
 function focusInput() {
@@ -196,10 +210,60 @@ function focusInput() {
 
 newChat.addEventListener("click", () => {
   conversationId = null;
+  currentMode = "study";
+  modeSelect.value = currentMode;
   messagesEl.innerHTML = "";
   addMessage("assistant", t("new_chat_welcome"));
   renderActiveConversation();
 });
+
+moreHelpButton.addEventListener("click", () => {
+  sendActionMessage("more_help");
+});
+
+fullExplanationButton.addEventListener("click", () => {
+  sendActionMessage("full_explanation");
+});
+
+function setMode(mode) {
+  currentMode = mode;
+  modeSelect.value = mode;
+  renderMathActions();
+}
+
+function sendActionMessage(action) {
+  if (!conversationId) {
+    return;
+  }
+  moreHelpButton.disabled = true;
+  fullExplanationButton.disabled = true;
+  fetch("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: action === "more_help" ? "我需要更多提示" : "请完整讲解",
+      mode: "math",
+      conversation_id: conversationId,
+      action,
+      language: navigator.language || "zh-CN",
+    }),
+  })
+    .then((response) => response.json())
+    .then((data) => {
+      if (!data || !data.message) {
+        throw new Error("请求失败");
+      }
+      addMessage("assistant", data.message);
+      conversationId = data.conversation_id;
+    })
+    .catch((error) => {
+      addMessage("assistant", t("connection_error", { message: error.message }));
+    })
+    .finally(() => {
+      moreHelpButton.disabled = false;
+      fullExplanationButton.disabled = false;
+    });
+}
 
 function setSidebarCollapsed(collapsed) {
   appShell.classList.toggle("sidebar-collapsed", collapsed);
@@ -214,6 +278,11 @@ sidebarToggle.addEventListener("click", () => {
 });
 
 setSidebarCollapsed(localStorage.getItem(sidebarStorageKey) === "true");
+
+modeSelect.addEventListener("change", (event) => {
+  currentMode = event.target.value;
+  renderMathActions();
+});
 
 input.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
@@ -309,18 +378,21 @@ async function loadConversations() {
     button.type = "button";
     button.className = "history-item";
     button.dataset.id = conversation.id;
+    button.dataset.mode = conversation.mode || "study";
     button.textContent = formatTitle(conversation);
-    button.addEventListener("click", () => openConversation(conversation.id));
+    button.addEventListener("click", () => openConversation(conversation.id, conversation.mode || "study"));
     conversationList.appendChild(button);
   });
   renderActiveConversation();
 }
 
-async function openConversation(id) {
+async function openConversation(id, mode = "study") {
   const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`);
   const messages = await response.json();
   if (!response.ok) return;
   conversationId = id;
+  currentMode = mode;
+  modeSelect.value = currentMode;
   messagesEl.innerHTML = "";
   messages.forEach((message, index) => {
     const payload = normalizeMessagePayload(message);
@@ -345,7 +417,7 @@ form.addEventListener("submit", async (event) => {
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ message: text, mode: "study", conversation_id: conversationId, language: navigator.language || "zh-CN" }),
+      body: JSON.stringify({ message: text, mode: currentMode, conversation_id: conversationId, language: navigator.language || "zh-CN" }),
     });
     const data = await response.json();
     if (!response.ok) {
@@ -404,4 +476,5 @@ function startHeartbeat() {
 }
 
 startHeartbeat();
+setMode(currentMode);
 loadConversations().catch(() => {});
