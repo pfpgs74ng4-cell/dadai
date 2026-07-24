@@ -77,6 +77,46 @@ function getMarkedText(value) {
   return "";
 }
 
+function renderMarkedInline(renderer, value) {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (value && typeof value === "object") {
+    if (Array.isArray(value.tokens) && renderer && renderer.parser && typeof renderer.parser.parseInline === "function") {
+      return renderer.parser.parseInline(value.tokens);
+    }
+    if (typeof value.text === "string") {
+      return value.text;
+    }
+  }
+  return escapeHtml(getMarkedText(value));
+}
+
+function sanitizeLinkHref(href) {
+  const raw = coerceDisplayText(href).trim();
+  if (!raw) {
+    return "";
+  }
+  if (raw.startsWith("#") || raw.startsWith("/") || raw.startsWith("./") || raw.startsWith("../")) {
+    return raw;
+  }
+
+  const lowered = raw.toLowerCase();
+  if (lowered.startsWith("javascript:") || lowered.startsWith("data:") || lowered.startsWith("vbscript:")) {
+    return "";
+  }
+
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    if (["http:", "https:", "mailto:"].includes(parsed.protocol)) {
+      return parsed.href;
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
 function normalizeMathExpression(expression) {
   return expression
     .replace(/\\times/g, "×")
@@ -280,7 +320,19 @@ function renderMarkdown(text) {
     const className = isOrdered ? "markdown-ordered-list" : "markdown-unordered-list";
     return `<${tag} class="${className}"${isOrdered && startValue !== 1 ? ` start="${startValue}"` : ""}>${body}</${tag}>`;
   };
-  renderer.paragraph = (content) => `<p>${escapeHtml(getMarkedText(content))}</p>`;
+  renderer.link = (tokenOrHref, title, text) => {
+    const token = tokenOrHref && typeof tokenOrHref === "object" && !Array.isArray(tokenOrHref) ? tokenOrHref : null;
+    const href = sanitizeLinkHref(token ? token.href : tokenOrHref);
+    if (!href) {
+      const fallback = token ? renderMarkedInline(renderer, token) : escapeHtml(coerceDisplayText(text || tokenOrHref));
+      return fallback;
+    }
+    const linkTitle = escapeHtml(coerceDisplayText(token ? token.title : title));
+    const content = token ? renderMarkedInline(renderer, token) : coerceDisplayText(text || href);
+    const titleAttr = linkTitle ? ` title="${linkTitle}"` : "";
+    return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"${titleAttr}>${content}</a>`;
+  };
+  renderer.paragraph = (content) => `<p>${renderMarkedInline(renderer, content)}</p>`;
   const preparedText = replaceMathDelimiters(safeText || "");
   const html = window.marked.parse(preparedText, { renderer, breaks: true });
   const container = document.createElement("div");
