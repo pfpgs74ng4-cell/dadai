@@ -1,7 +1,7 @@
 child_name: Sugar
 age: 10
 parent_password: dadai
-daily_minutes: 120
+daily_minutes: 0
 keep_history: true
 rules:
   essay_generation: forbidden

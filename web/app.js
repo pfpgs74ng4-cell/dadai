@@ -31,7 +31,7 @@ function keyboardInsetFromViewport() {
   const viewport = window.visualViewport;
   const inset = Math.max(0, window.innerHeight - (viewport.height + viewport.offsetTop));
   const hasInputFocus = document.activeElement === input;
-  if (!hasInputFocus && inset < keyboardOpenThreshold) {
+  if (!hasInputFocus) {
     return 0;
   }
   return Math.round(inset);
@@ -39,7 +39,7 @@ function keyboardInsetFromViewport() {
 
 function applyKeyboardInset() {
   const inset = keyboardInsetFromViewport();
-  const keyboardOpen = inset >= keyboardOpenThreshold;
+  const keyboardOpen = document.activeElement === input && inset >= keyboardOpenThreshold;
   document.body.classList.toggle("keyboard-open", keyboardOpen);
   document.documentElement.style.setProperty("--keyboard-offset", `${inset}px`);
   if (keyboardOpen && window.scrollY !== 0) {
@@ -84,6 +84,12 @@ input.addEventListener("focus", () => {
 });
 input.addEventListener("blur", () => {
   window.setTimeout(applyKeyboardInset, 120);
+  window.setTimeout(() => {
+    if (document.activeElement !== input) {
+      document.body.classList.remove("keyboard-open");
+      document.documentElement.style.setProperty("--keyboard-offset", "0px");
+    }
+  }, 180);
 });
 
 function escapeHtml(text) {
@@ -712,7 +718,11 @@ async function sendHeartbeat() {
     });
     const data = await response.json();
     if (response.ok) {
-      statusEl.textContent = `${data.used_minutes}/${data.daily_minutes} 分钟`;
+      if (Number(data.daily_minutes) > 0) {
+        statusEl.textContent = `${data.used_minutes}/${data.daily_minutes} 分钟`;
+      } else {
+        statusEl.textContent = `${data.used_minutes} 分钟 · ${t("unlimited")}`;
+      }
     }
   } catch {
     statusEl.textContent = t("local_first");

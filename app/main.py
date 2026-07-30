@@ -57,7 +57,7 @@ class ParentConfig(BaseModel):
     child_name: str
     age: int = Field(ge=3, le=18)
     parent_password: str | None = Field(default=None, min_length=1, max_length=128)
-    daily_minutes: int = Field(ge=5, le=240)
+    daily_minutes: int = Field(ge=0, le=240)
     keep_history: bool = True
     rules: dict[str, Any]
 
@@ -119,7 +119,7 @@ def usage() -> dict[str, int]:
     config = load_child_config()
     return {
         "used_minutes": get_today_usage_minutes(),
-        "daily_minutes": int(config.get("daily_minutes", 120)),
+        "daily_minutes": int(config.get("daily_minutes", 0)),
     }
 
 
@@ -127,7 +127,7 @@ def usage() -> dict[str, int]:
 def usage_heartbeat(payload: UsageHeartbeat) -> dict[str, int]:
     config = load_child_config()
     used = add_usage_minutes(payload.minutes)
-    return {"used_minutes": used, "daily_minutes": int(config.get("daily_minutes", 120))}
+    return {"used_minutes": used, "daily_minutes": int(config.get("daily_minutes", 0))}
 
 
 @app.get("/api/conversations/{conversation_id}")
@@ -138,8 +138,8 @@ def conversation_messages(conversation_id: str) -> list[dict[str, str]]:
 @app.post("/api/chat")
 async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
     child_config = load_child_config()
-    daily_minutes = int(child_config.get("daily_minutes", 120))
-    if get_today_usage_minutes() >= daily_minutes:
+    daily_minutes = int(child_config.get("daily_minutes", 0))
+    if daily_minutes > 0 and get_today_usage_minutes() >= daily_minutes:
         return {
             "conversation_id": payload.conversation_id,
             "mode": payload.mode,

@@ -79,7 +79,7 @@ async function headers() {
 function renderConfig(config) {
   fields.childName.value = config.child_name || "";
   fields.age.value = config.age || 10;
-  fields.dailyMinutes.value = config.daily_minutes || 120;
+  fields.dailyMinutes.value = Number.isFinite(Number(config.daily_minutes)) ? Number(config.daily_minutes) : 0;
   fields.keepHistory.checked = Boolean(config.keep_history);
   fields.essayGeneration.value = config.rules?.essay_generation || "forbidden";
   fields.directMathAnswer.value = config.rules?.direct_math_answer || "forbidden";
@@ -93,7 +93,7 @@ function collectConfig() {
     child_name: fields.childName.value.trim() || "Sugar",
     age: Number(fields.age.value || 10),
     parent_password: fields.newParentPassword.value.trim() || undefined,
-    daily_minutes: Number(fields.dailyMinutes.value || 120),
+    daily_minutes: Number(fields.dailyMinutes.value || 0),
     keep_history: fields.keepHistory.checked,
     rules: {
       essay_generation: fields.essayGeneration.value,
@@ -105,11 +105,32 @@ function collectConfig() {
   };
 }
 
+function parseApiErrorMessage(data, fallback) {
+  const detail = data?.detail;
+  if (typeof detail === "string" && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length) {
+    const first = detail[0];
+    if (first && typeof first === "object" && typeof first.msg === "string") {
+      return first.msg;
+    }
+  }
+  if (detail && typeof detail === "object") {
+    try {
+      return JSON.stringify(detail);
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
 async function loadConfig() {
   statusEl.textContent = t("loading");
   const response = await fetch("/api/config", { headers: await headers() });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || t("load_failed"));
+  if (!response.ok) throw new Error(parseApiErrorMessage(data, t("load_failed")));
   renderConfig(data);
   fields.newParentPassword.value = "";
   statusEl.textContent = t("loaded");
@@ -123,7 +144,7 @@ async function saveConfig() {
     body: JSON.stringify(collectConfig()),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || t("save_failed"));
+  if (!response.ok) throw new Error(parseApiErrorMessage(data, t("save_failed")));
   renderConfig(data);
   if (fields.newParentPassword.value.trim()) {
     parentPassword = fields.newParentPassword.value.trim();
