@@ -34,7 +34,7 @@ def test_new_question_clears_completed_steps() -> None:
     state.completed_steps = ["9 × 3 = 27"]
     updated = update_learning_state(state, "new_question", current_goal="24 × 3")
     assert updated.pending_step == ""
-    assert updated.completed_steps == []from __future__ import annotations
+    assert updated.completed_steps == []
 
 import uuid
 

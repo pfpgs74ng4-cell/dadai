@@ -15,7 +15,7 @@
           <span class="eyebrow eyebrow-with-icon"><img class="title-icon" src="/static/icon.svg?v=20260726-1" alt="" aria-hidden="true" />Dadai</span>
           <h1 data-i18n="parent_rules">家长规则</h1>
         </div>
-        <a class="parent-link" href="/" data-i18n="back_to_chat">返回聊天</a>
+        <button id="logout" class="secondary" type="button" data-i18n="logout">退出登录</button>
       </header>
 
       <section class="settings">
@@ -31,10 +31,6 @@
           <label>
             <span data-i18n="daily_minutes">每日分钟</span>
             <input id="dailyMinutes" type="number" min="0" max="240" />
-          </label>
-          <label>
-            <span data-i18n="new_parent_password">新家长密码</span>
-            <input id="newParentPassword" type="password" autocomplete="new-password" />
           </label>
           <label class="check">
             <input id="keepHistory" type="checkbox" />
@@ -87,18 +83,20 @@
           <span id="status" class="status"></span>
         </div>
       </section>
-      <dialog id="passwordDialog" class="password-dialog">
-        <form id="passwordForm" method="dialog">
-          <h2 data-i18n="parent_password">家长密码</h2>
-          <input id="passwordPromptInput" type="password" autocomplete="current-password" />
-          <div class="dialog-actions">
-            <button id="cancelPassword" class="secondary" type="button" data-i18n="cancel">取消</button>
-            <button type="submit" data-i18n="confirm">确认</button>
+      <section class="settings records-panel">
+        <div>
+          <span class="eyebrow" data-i18n="records_title">聊天记录管理</span>
+          <h2 data-i18n="records_heading">查看和删除记录</h2>
+        </div>
+        <div class="records-layout">
+          <div id="recordList" class="record-list"></div>
+          <div id="recordMessages" class="record-messages">
+            <p class="empty-history" data-i18n="select_record">选择一条记录查看内容</p>
           </div>
-        </form>
-      </dialog>
+        </div>
+      </section>
     </main>
-    <script src="/static/i18n.js?v=20260726-1"></script>
-    <script src="/static/parent.js?v=20260726-1"></script>
+    <script src="/static/i18n.js?v=20260730-2"></script>
+    <script src="/static/parent.js?v=20260730-2"></script>
   </body>
 </html>

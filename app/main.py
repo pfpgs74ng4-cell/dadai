@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import logging
+import os
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -13,14 +15,31 @@ from .config_loader import ROOT_DIR, load_child_config, save_child_config
 from .database import (
     add_message,
     add_usage_minutes,
+    conversation_belongs_to,
+    count_conversations,
     create_conversation,
+    create_guest,
+    delete_conversation,
+    find_user_by_username,
     get_conversation_summary,
     get_learning_state,
     get_messages,
     get_today_usage_minutes,
+    guest_tokens_last_24h,
     init_db,
     list_conversations,
     update_conversation_summary,
+)
+from .auth import (
+    bootstrap_users,
+    clear_session,
+    current_usage_owner,
+    issue_session,
+    principal_from_request,
+    require_chat_principal,
+    require_parent,
+    require_principal,
+    verify_password,
 )
 from .model_client import chat
 from .output_guard import check_output
@@ -45,6 +64,21 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+@app.middleware("http")
+async def token_usage_context(request: Request, call_next):
+    principal = principal_from_request(request)
+    token = current_usage_owner.set(principal.owner if principal else (None, None))
+    try:
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        return response
+    finally:
+        current_usage_owner.reset(token)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     mode: str = Field(default="study")
@@ -56,7 +90,6 @@ class ChatRequest(BaseModel):
 class ParentConfig(BaseModel):
     child_name: str
     age: int = Field(ge=3, le=18)
-    parent_password: str | None = Field(default=None, min_length=1, max_length=128)
     daily_minutes: int = Field(ge=0, le=240)
     keep_history: bool = True
     rules: dict[str, Any]
@@ -66,80 +99,148 @@ class UsageHeartbeat(BaseModel):
     minutes: int = Field(default=1, ge=1, le=5)
 
 
-class ParentPasswordRequest(BaseModel):
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=128)
 
 
 @app.on_event("startup")
 def startup() -> None:
     init_db()
+    bootstrap_users()
 
 
 @app.get("/", response_class=HTMLResponse)
-def index() -> FileResponse:
+def index(request: Request) -> Response:
+    principal = principal_from_request(request)
+    if not principal:
+        return RedirectResponse("/login", status_code=303)
+    if principal.role == "parent":
+        return RedirectResponse("/parent", status_code=303)
     return FileResponse(ROOT_DIR / "web" / "index.html")
 
 
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request) -> Response:
+    principal = principal_from_request(request)
+    if principal:
+        return RedirectResponse("/parent" if principal.role == "parent" else "/", status_code=303)
+    return FileResponse(ROOT_DIR / "web" / "login.html")
+
+
 @app.get("/parent", response_class=HTMLResponse)
-def parent() -> FileResponse:
+def parent(request: Request) -> Response:
+    principal = principal_from_request(request)
+    if not principal:
+        return RedirectResponse("/login", status_code=303)
+    if principal.role != "parent":
+        return RedirectResponse("/", status_code=303)
     return FileResponse(ROOT_DIR / "web" / "parent.html")
 
 
 @app.get("/api/config")
-def get_config(x_dadai_parent_password: str | None = Header(default=None)) -> dict[str, Any]:
+def get_config(request: Request) -> dict[str, Any]:
+    require_parent(request)
     config = load_child_config()
-    require_parent_password(config, x_dadai_parent_password)
     return public_parent_config(config)
 
 
 @app.put("/api/config")
-def update_config(config: ParentConfig, x_dadai_parent_password: str | None = Header(default=None)) -> dict[str, Any]:
+def update_config(config: ParentConfig, request: Request) -> dict[str, Any]:
+    require_parent(request)
     current = load_child_config()
-    require_parent_password(current, x_dadai_parent_password)
     data = config.model_dump()
-    if not data.get("parent_password"):
-        data["parent_password"] = current.get("parent_password", "dadai")
+    data["parent_password"] = ""
     save_child_config(data)
     return public_parent_config(data)
 
 
-@app.post("/api/parent/verify")
-def verify_parent_password(payload: ParentPasswordRequest) -> dict[str, bool]:
-    require_parent_password(load_child_config(), payload.password)
+@app.post("/api/auth/login")
+def login(payload: LoginRequest, response: Response) -> dict[str, Any]:
+    user = find_user_by_username(payload.username.strip())
+    if not user or user["disabled"] or not verify_password(str(user["password_hash"]), payload.password):
+        raise HTTPException(status_code=401, detail={"code": "invalid_credentials", "message": "用户名或密码不正确"})
+    issue_session(response, user_id=str(user["id"]))
+    return {"role": user["role"], "display_name": user["display_name"]}
+
+
+@app.post("/api/auth/guest")
+def guest_login(response: Response) -> dict[str, Any]:
+    expires_at = datetime.now(timezone.utc) + timedelta(days=14)
+    guest_id = create_guest(expires_at.isoformat())
+    issue_session(response, guest_id=guest_id)
+    return {"role": "guest", "display_name": "Guest"}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response) -> dict[str, bool]:
+    clear_session(request, response)
     return {"ok": True}
 
 
+@app.get("/api/auth/me")
+def me(request: Request) -> dict[str, Any]:
+    principal = require_principal(request)
+    return {"role": principal.role, "display_name": principal.display_name}
+
+
 @app.get("/api/conversations")
-def conversations() -> list[dict[str, Any]]:
-    return list_conversations()
+def conversations(request: Request) -> list[dict[str, Any]]:
+    principal = require_principal(request)
+    if principal.role == "parent":
+        return list_conversations(parent_view=True)
+    return list_conversations(*principal.owner)
 
 
 @app.get("/api/usage")
-def usage() -> dict[str, int]:
+def usage(request: Request) -> dict[str, int]:
+    principal = require_chat_principal(request)
     config = load_child_config()
-    return {
-        "used_minutes": get_today_usage_minutes(),
+    result = {
+        "used_minutes": get_today_usage_minutes(*principal.owner),
         "daily_minutes": int(config.get("daily_minutes", 0)),
     }
+    if principal.role == "guest":
+        result["used_tokens"] = guest_tokens_last_24h(principal.guest_id)
+        result["token_limit"] = guest_token_limit()
+    return result
 
 
 @app.post("/api/usage/heartbeat")
-def usage_heartbeat(payload: UsageHeartbeat) -> dict[str, int]:
+def usage_heartbeat(payload: UsageHeartbeat, request: Request) -> dict[str, int]:
+    require_chat_principal(request)
     config = load_child_config()
-    used = add_usage_minutes(payload.minutes)
+    used = add_usage_minutes(payload.minutes, *principal.owner)
     return {"used_minutes": used, "daily_minutes": int(config.get("daily_minutes", 0))}
 
 
 @app.get("/api/conversations/{conversation_id}")
-def conversation_messages(conversation_id: str) -> list[dict[str, str]]:
+def conversation_messages(conversation_id: str, request: Request) -> list[dict[str, str]]:
+    principal = require_principal(request)
+    if principal.role != "parent" and not conversation_belongs_to(conversation_id, *principal.owner):
+        raise HTTPException(status_code=404, detail="Conversation not found")
     return get_messages(conversation_id)
 
 
+@app.delete("/api/conversations/{conversation_id}")
+def remove_conversation(conversation_id: str, request: Request) -> dict[str, bool]:
+    require_parent(request)
+    if not delete_conversation(conversation_id):
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"ok": True}
+
+
 @app.post("/api/chat")
-async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
+async def chat_endpoint(payload: ChatRequest, request: Request) -> dict[str, Any]:
+    principal = require_chat_principal(request)
     child_config = load_child_config()
+    keep_history = bool(child_config.get("keep_history", True))
+    if keep_history and payload.conversation_id and not conversation_belongs_to(payload.conversation_id, *principal.owner):
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    if principal.role == "guest":
+        enforce_guest_limits(principal.guest_id, creating=not payload.conversation_id)
     daily_minutes = int(child_config.get("daily_minutes", 0))
-    if daily_minutes > 0 and get_today_usage_minutes() >= daily_minutes:
+    if daily_minutes > 0 and get_today_usage_minutes(*principal.owner) >= daily_minutes:
         return {
             "conversation_id": payload.conversation_id,
             "mode": payload.mode,
@@ -156,9 +257,8 @@ async def chat_endpoint(payload: ChatRequest) -> dict[str, Any]:
     mode = payload.mode if payload.mode in {"study", "writing", "math", "coding"} else "study"
     conversation_id = payload.conversation_id or str(uuid.uuid4())
     title = payload.message[:24] or "新对话"
-    keep_history = bool(child_config.get("keep_history", True))
     if keep_history:
-        create_conversation(conversation_id, mode, title)
+        create_conversation(conversation_id, mode, title, *principal.owner)
 
     learning_state = None
     if mode == "math":
@@ -284,13 +384,30 @@ def localize(zh_text: str, en_text: str, language: str) -> str:
     return zh_text if language.lower().startswith("zh") else en_text
 
 
-def require_parent_password(config: dict[str, Any], password: str | None) -> None:
-    expected = str(config.get("parent_password") or "")
-    if expected and password != expected:
-        raise HTTPException(status_code=401, detail="Invalid parent password")
-
-
 def public_parent_config(config: dict[str, Any]) -> dict[str, Any]:
     data = dict(config)
     data.pop("parent_password", None)
     return data
+
+
+def guest_token_limit() -> int:
+    return int(os.getenv("DADAI_GUEST_TOKEN_LIMIT_24H", "20000"))
+
+
+def enforce_guest_limits(guest_id: str | None, creating: bool) -> None:
+    if not guest_id:
+        raise HTTPException(status_code=401, detail="Invalid guest session")
+    conversation_limit = int(os.getenv("DADAI_GUEST_CONVERSATION_LIMIT", "10"))
+    if creating and count_conversations(None, guest_id) >= conversation_limit:
+        raise HTTPException(
+            status_code=429,
+            detail={"code": "guest_conversation_limit", "message": f"访客最多创建 {conversation_limit} 个对话"},
+        )
+    used = guest_tokens_last_24h(guest_id)
+    global_used = guest_tokens_last_24h()
+    global_limit = int(os.getenv("DADAI_GUEST_GLOBAL_TOKEN_LIMIT_24H", "500000"))
+    if used >= guest_token_limit() or global_used >= global_limit:
+        raise HTTPException(
+            status_code=429,
+            detail={"code": "guest_token_limit", "message": "访客 24 小时体验额度已用完，请登录后继续"},
+        )

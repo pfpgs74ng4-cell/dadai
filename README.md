@@ -43,6 +43,15 @@ DADAI_MODEL=your-model
 DADAI_API_KEY=your-api-key
 ```
 
+Set the first parent and child accounts before the first startup:
+
+```text
+DADAI_BOOTSTRAP_ADMIN_USERNAME=admin
+DADAI_BOOTSTRAP_ADMIN_PASSWORD=a-long-random-password
+DADAI_BOOTSTRAP_CHILD_USERNAME=Sugar
+DADAI_BOOTSTRAP_CHILD_PIN=a-private-pin
+```
+
 Open:
 
 ```text

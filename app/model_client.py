@@ -5,7 +5,9 @@ from typing import Any
 
 import httpx
 
+from .auth import current_usage_owner
 from .config_loader import load_env_file, load_model_config
+from .database import add_token_usage
 
 
 async def chat(
@@ -71,6 +73,16 @@ async def chat_openai_compatible(
         response = await client.post(f"{base_url}/chat/completions", headers=headers, json=payload)
         response.raise_for_status()
         data = response.json()
+    usage = data.get("usage") or {}
+    prompt_tokens = int(usage.get("prompt_tokens") or 0)
+    completion_tokens = int(usage.get("completion_tokens") or 0)
+    total_tokens = int(usage.get("total_tokens") or (prompt_tokens + completion_tokens))
+    if total_tokens <= 0:
+        prompt_tokens = max(1, sum(len(item.get("content", "")) for item in messages) // 3)
+        completion_tokens = max(1, len(data["choices"][0]["message"]["content"]) // 3)
+        total_tokens = prompt_tokens + completion_tokens
+    user_id, guest_id = current_usage_owner.get()
+    add_token_usage(user_id, guest_id, model, prompt_tokens, completion_tokens, total_tokens)
     return data["choices"][0]["message"]["content"].strip()
 
 

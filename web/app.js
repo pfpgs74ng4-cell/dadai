@@ -6,16 +6,11 @@ const newChat = document.querySelector("#newChat");
 const conversationList = document.querySelector("#conversationList");
 const appShell = document.querySelector("#appShell");
 const sidebarToggle = document.querySelector("#sidebarToggle");
-const parentRulesLink = document.querySelector("#parentRulesLink");
-const passwordDialog = document.querySelector("#passwordDialog");
-const passwordForm = document.querySelector("#passwordForm");
-const passwordPromptInput = document.querySelector("#passwordPromptInput");
-const cancelPassword = document.querySelector("#cancelPassword");
+const logoutButton = document.querySelector("#logout");
 let conversationId = null;
 let currentMode = "study";
 let heartbeatTimer = null;
 const sidebarStorageKey = "dadai.sidebarCollapsed";
-const parentPasswordStorageKey = "dadai.parentPassword";
 const mathPromptPattern = /(\d+\s*[+\-*/xX×÷=]\s*\d+|怎么算|计算|解方程|分数|乘法|除法|加法|减法|几何|面积|周长|方程|口算|数学题)/;
 const scrollBottomThreshold = 96;
 const keyboardOpenThreshold = 120;
@@ -441,6 +436,13 @@ function normalizeMessagePayload(message) {
   return { role, content };
 }
 
+function apiErrorMessage(data) {
+  const code = data?.detail?.code;
+  if (code && MESSAGES[LOCALE][code]) return t(code);
+  if (typeof data?.detail === "string") return data.detail;
+  return data?.detail?.message || t("request_failed");
+}
+
 function attachCopyCodeHandlers(container) {
   container.querySelectorAll(".copy-code").forEach((button) => {
     button.addEventListener("click", async () => {
@@ -540,65 +542,9 @@ input.addEventListener("keydown", (event) => {
   form.requestSubmit();
 });
 
-function askParentPassword() {
-  if (!passwordDialog || typeof passwordDialog.showModal !== "function") {
-    const password = window.prompt(t("password_prompt"));
-    if (password === null) throw new Error(t("password_required"));
-    return Promise.resolve(password.trim());
-  }
-
-  return new Promise((resolve, reject) => {
-    const cleanup = () => {
-      passwordForm.removeEventListener("submit", handleSubmit);
-      cancelPassword.removeEventListener("click", handleCancel);
-      passwordDialog.removeEventListener("cancel", handleCancel);
-    };
-    const handleSubmit = (event) => {
-      event.preventDefault();
-      const password = passwordPromptInput.value.trim();
-      cleanup();
-      passwordDialog.close();
-      passwordPromptInput.value = "";
-      if (!password) {
-        reject(new Error(t("password_required")));
-        return;
-      }
-      resolve(password);
-    };
-    const handleCancel = (event) => {
-      event.preventDefault();
-      cleanup();
-      passwordDialog.close();
-      passwordPromptInput.value = "";
-      reject(new Error(t("password_required")));
-    };
-
-    passwordForm.addEventListener("submit", handleSubmit);
-    cancelPassword.addEventListener("click", handleCancel);
-    passwordDialog.addEventListener("cancel", handleCancel);
-    passwordDialog.showModal();
-    passwordPromptInput.focus();
-  });
-}
-
-parentRulesLink.addEventListener("click", async (event) => {
-  event.preventDefault();
-  statusEl.textContent = t("password_required");
-  try {
-    const password = await askParentPassword();
-    const response = await fetch("/api/parent/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
-    if (!response.ok) {
-      throw new Error(t("password_invalid"));
-    }
-    sessionStorage.setItem(parentPasswordStorageKey, password);
-    window.location.href = parentRulesLink.href;
-  } catch (error) {
-    statusEl.textContent = error.message;
-  }
+logoutButton.addEventListener("click", async () => {
+  await fetch("/api/auth/logout", { method: "POST" });
+  window.location.href = "/login";
 });
 
 function formatTitle(conversation) {
@@ -674,7 +620,7 @@ form.addEventListener("submit", async (event) => {
     });
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.detail || "请求失败");
+      throw new Error(apiErrorMessage(data));
     }
     conversationId = data.conversation_id;
     currentMode = data.learning_state ? "math" : requestMode;

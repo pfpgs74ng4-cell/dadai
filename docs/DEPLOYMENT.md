@@ -104,6 +104,25 @@ Docker 容器访问宿主机 Ollama 请用：
 DADAI_MODEL_BASE_URL=http://host.docker.internal:11434/v1
 ```
 
+### 登录与访客额度
+
+首次公网部署前，在 `.env` 设置：
+
+```text
+DADAI_BOOTSTRAP_ADMIN_USERNAME=admin
+DADAI_BOOTSTRAP_ADMIN_PASSWORD=足够长的随机密码
+DADAI_BOOTSTRAP_CHILD_USERNAME=Sugar
+DADAI_BOOTSTRAP_CHILD_PIN=私密PIN
+DADAI_SECURE_COOKIES=true
+DADAI_GUEST_CONVERSATION_LIMIT=10
+DADAI_GUEST_TOKEN_LIMIT_24H=20000
+DADAI_GUEST_GLOBAL_TOKEN_LIMIT_24H=500000
+```
+
+首次启动会使用 Argon2id 将账号密码哈希后写入数据库；之后修改这些环境变量不会覆盖已有账号。家长账号进入管理页，可修改规则、查看和永久删除全部聊天记录，但不能聊天。儿童只能访问自己的聊天记录。访客额度采用滚动 24 小时窗口，全站额度用于防止访客清除 Cookie 后反复领取额度。
+
+公网必须使用 HTTPS 并保持 `DADAI_SECURE_COOKIES=true`；只有本地 HTTP 调试时才设置为 `false`。
+
 ### 安全提醒
 
 1. 不建议直接暴露公网。
@@ -213,6 +232,25 @@ When Docker needs host Ollama, use:
 ```text
 DADAI_MODEL_BASE_URL=http://host.docker.internal:11434/v1
 ```
+
+### Login and guest quotas
+
+Before the first public deployment, configure the bootstrap accounts and limits:
+
+```text
+DADAI_BOOTSTRAP_ADMIN_USERNAME=admin
+DADAI_BOOTSTRAP_ADMIN_PASSWORD=a-long-random-password
+DADAI_BOOTSTRAP_CHILD_USERNAME=Sugar
+DADAI_BOOTSTRAP_CHILD_PIN=a-private-pin
+DADAI_SECURE_COOKIES=true
+DADAI_GUEST_CONVERSATION_LIMIT=10
+DADAI_GUEST_TOKEN_LIMIT_24H=20000
+DADAI_GUEST_GLOBAL_TOKEN_LIMIT_24H=500000
+```
+
+The first startup hashes credentials with Argon2id and stores them in the database. Parent accounts manage rules and can inspect or permanently delete all conversations, but cannot chat. Child accounts can only access their own conversations. Guest token limits use a rolling 24-hour window; the global limit also protects against visitors repeatedly clearing cookies.
+
+Public deployments must use HTTPS with `DADAI_SECURE_COOKIES=true`. Set it to `false` only for local HTTP development.
 
 ### Security notes
 

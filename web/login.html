@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-i18n="login_title">Dadai 登录</title>
+    <link rel="icon" type="image/svg+xml" href="/static/icon.svg?v=20260730-1" />
+    <link rel="stylesheet" href="/static/style.css?v=20260730-1" />
+  </head>
+  <body class="login-page">
+    <main class="login-card">
+      <div class="brand brand-with-icon">
+        <img class="brand-icon" src="/static/icon.svg?v=20260730-1" alt="Dadai" />
+        <strong>Dadai</strong>
+      </div>
+      <h1 data-i18n="welcome_back">欢迎回来</h1>
+      <p class="login-intro" data-i18n="login_intro">儿童使用昵称和 PIN，家长使用管理员账号登录。</p>
+      <form id="loginForm" class="login-form">
+        <label>
+          <span data-i18n="username">用户名</span>
+          <input id="username" autocomplete="username" required maxlength="128" />
+        </label>
+        <label>
+          <span data-i18n="password_or_pin">密码或 PIN</span>
+          <input id="password" type="password" autocomplete="current-password" required maxlength="128" />
+        </label>
+        <button type="submit" data-i18n="login">登录</button>
+      </form>
+      <div class="login-separator"><span data-i18n="or">或者</span></div>
+      <button id="guestLogin" class="secondary" type="button" data-i18n="guest_experience">访客体验</button>
+      <p class="guest-note" data-i18n="guest_note">访客最多创建 10 个对话，并受 24 小时 token 额度限制。</p>
+      <p id="loginStatus" class="status" role="alert"></p>
+    </main>
+    <script src="/static/i18n.js?v=20260730-2"></script>
+    <script src="/static/login.js?v=20260730-2"></script>
+  </body>
+</html>
