@@ -8,7 +8,7 @@
 
 1. Docker（推荐，跨平台统一）
 2. Windows 脚本（不想装 Docker）
-3. Linux 本地 Python（开发/调试）
+3. Linux 原生 Python（无法使用 Docker 时）
 
 ### 0. 先准备模型配置（所有方式都需要）
 
@@ -62,7 +62,7 @@ data/autostart.log
 ```powershell
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $dockerExe = Join-Path $Env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
-$script = 'd:\1-GitRepos\dadai\scripts\autostart_dadai.ps1'
+$script = 'C:\path\to\dadai\scripts\autostart_dadai.ps1'
 New-ItemProperty -Path $runKey -Name 'Docker Desktop' -PropertyType String -Value ('"' + $dockerExe + '" --autostart') -Force
 New-ItemProperty -Path $runKey -Name 'DadaiAutoStart' -PropertyType String -Value ('powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $script + '"') -Force
 ```
@@ -81,11 +81,113 @@ New-ItemProperty -Path $runKey -Name 'DadaiAutoStart' -PropertyType String -Valu
 scripts\start_windows.bat
 ```
 
-### 3) Linux 本地 Python（不使用 Docker）
+### 3) Linux 原生 Python（无法使用 Docker）
+
+如果服务器无法访问 Docker 镜像仓库，可以直接使用 Python 虚拟环境运行，无需安装或拉取任何 Docker 镜像。以下示例使用通用部署目录 `/opt/dadai`，请按实际部署位置调整。
+
+安装 Python 运行环境：
 
 ```bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip
+cd /opt/dadai
+python3 -m venv .venv
+```
+
+正常网络可直接安装依赖：
+
+```bash
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+如果 PyPI 访问受限，可以临时使用可信的镜像源。例如清华大学 TUNA：
+
+```bash
+.venv/bin/python -m pip install \
+  -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
+  --upgrade pip
+
+.venv/bin/python -m pip install \
+  -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
+  -r requirements.txt
+```
+
+镜像地址可能变化，使用前请核对[清华大学 TUNA PyPI 使用帮助](https://mirrors4.tuna.tsinghua.edu.cn/help/pypi/)。
+
+创建并编辑环境配置：
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+先以前台方式验证：
+
+```bash
+chmod +x scripts/start_linux.sh
 ./scripts/start_linux.sh
 ```
+
+看到 Uvicorn 启动成功后，按 `Ctrl+C` 停止，再按下一节配置为系统服务。
+
+#### Linux systemd 后台服务与开机自启
+
+生产服务器建议使用独立的低权限账户。以下命令中的服务名、账户名和 `/opt/dadai` 均为通用示例：
+
+```bash
+sudo useradd --system --home /opt/dadai --shell /usr/sbin/nologin dadai
+sudo chown -R dadai:dadai /opt/dadai/data /opt/dadai/config
+sudo chown dadai:dadai /opt/dadai/.env
+```
+
+创建 `/etc/systemd/system/dadai.service`：
+
+```ini
+[Unit]
+Description=Dadai AI Learning Companion
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dadai
+Group=dadai
+WorkingDirectory=/opt/dadai
+ExecStart=/opt/dadai/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8787
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`127.0.0.1` 适用于前面有 Nginx、Caddy 等 HTTPS 反向代理的部署。如果明确需要直接从其他设备访问，可改为 `0.0.0.0`，并同时配置防火墙、HTTPS 和访问控制。
+
+加载、启动并启用开机自启：
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now dadai
+sudo systemctl status dadai
+```
+
+常用维护命令：
+
+```bash
+# 实时日志；Ctrl+C 只退出日志查看，不会停止服务
+sudo journalctl -u dadai -f
+
+# 修改代码、依赖或 .env 后重启
+sudo systemctl restart dadai
+
+# 停止与启动
+sudo systemctl stop dadai
+sudo systemctl start dadai
+```
+
+服务由 systemd 托管后，退出 SSH 终端不会停止应用；`enable` 会让它在系统启动时自动运行。
 
 ### 可选：本地模型服务
 
@@ -137,7 +239,7 @@ This guide has one goal: pick one startup path and get Dadai running fast.
 
 1. Docker (recommended, consistent across platforms)
 2. Windows script (no Docker)
-3. Native Linux Python (dev/debug)
+3. Native Linux Python (when Docker is unavailable)
 
 ### 0. Prepare model settings first (required for all paths)
 
@@ -191,7 +293,7 @@ Enable startup entries for current user (run once):
 ```powershell
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $dockerExe = Join-Path $Env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
-$script = 'd:\1-GitRepos\dadai\scripts\autostart_dadai.ps1'
+$script = 'C:\path\to\dadai\scripts\autostart_dadai.ps1'
 New-ItemProperty -Path $runKey -Name 'Docker Desktop' -PropertyType String -Value ('"' + $dockerExe + '" --autostart') -Force
 New-ItemProperty -Path $runKey -Name 'DadaiAutoStart' -PropertyType String -Value ('powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $script + '"') -Force
 ```
@@ -210,11 +312,113 @@ If execution policy blocks it:
 scripts\start_windows.bat
 ```
 
-### 3) Native Linux Python (no Docker)
+### 3) Native Linux Python (when Docker is unavailable)
+
+If the server cannot reach a Docker registry, run Dadai directly in a Python virtual environment. No Docker images are required. The examples below use the generic deployment path `/opt/dadai`; adjust it for your environment.
+
+Install the Python runtime and create a virtual environment:
 
 ```bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip
+cd /opt/dadai
+python3 -m venv .venv
+```
+
+With normal PyPI access, install dependencies directly:
+
+```bash
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+If PyPI access is restricted, temporarily use a trusted mirror. For example, Tsinghua University TUNA:
+
+```bash
+.venv/bin/python -m pip install \
+  -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
+  --upgrade pip
+
+.venv/bin/python -m pip install \
+  -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple \
+  -r requirements.txt
+```
+
+Mirror addresses may change. Verify the current URL in the [official TUNA PyPI help](https://mirrors4.tuna.tsinghua.edu.cn/help/pypi/).
+
+Create and protect the environment file:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Test the application in the foreground:
+
+```bash
+chmod +x scripts/start_linux.sh
 ./scripts/start_linux.sh
 ```
+
+After Uvicorn starts successfully, press `Ctrl+C`, then configure the system service below.
+
+#### Linux systemd background service and auto-start
+
+Use a dedicated low-privilege account on a production server. The service name, account name, and `/opt/dadai` path below are generic examples:
+
+```bash
+sudo useradd --system --home /opt/dadai --shell /usr/sbin/nologin dadai
+sudo chown -R dadai:dadai /opt/dadai/data /opt/dadai/config
+sudo chown dadai:dadai /opt/dadai/.env
+```
+
+Create `/etc/systemd/system/dadai.service`:
+
+```ini
+[Unit]
+Description=Dadai AI Learning Companion
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dadai
+Group=dadai
+WorkingDirectory=/opt/dadai
+ExecStart=/opt/dadai/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8787
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`127.0.0.1` is appropriate when Nginx, Caddy, or another HTTPS reverse proxy runs in front of Dadai. Change it to `0.0.0.0` only when direct remote access is intentional, and configure firewall rules, HTTPS, and access controls at the same time.
+
+Load the unit, start it, and enable startup at boot:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now dadai
+sudo systemctl status dadai
+```
+
+Common maintenance commands:
+
+```bash
+# Follow logs; Ctrl+C only exits the log viewer
+sudo journalctl -u dadai -f
+
+# Restart after changing code, dependencies, or .env
+sudo systemctl restart dadai
+
+# Stop and start
+sudo systemctl stop dadai
+sudo systemctl start dadai
+```
+
+Once systemd manages the service, it keeps running after the SSH session closes. Enabling the unit also starts it automatically during system boot.
 
 ### Optional: local model backends
 
